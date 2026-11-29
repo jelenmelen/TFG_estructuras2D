@@ -1,0 +1,7 @@
+# Dependencias de la versión en CPU
+numpy
+scipy
+netCDF4
+scikit-learn
+matplotlib
+pytest

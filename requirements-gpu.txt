@@ -1,0 +1,3 @@
+# Solo en el clúster (o en un ordenador con GPU NVIDIA).
+# Comprobar la versión de CUDA con nvidia-smi: cupy-cuda12x es para CUDA 12.x
+cupy-cuda12x

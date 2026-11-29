@@ -1,0 +1,15 @@
+# datos y salidas generadas
+datos/
+resultados/
+
+# Python
+__pycache__/
+*.egg-info/
+.pytest_cache/
+
+# editor
+.vscode/
+
+# configuración de Claude Code
+CLAUDE.md
+.claude/

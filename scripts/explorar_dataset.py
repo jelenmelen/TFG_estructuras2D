@@ -1,0 +1,83 @@
+"""
+INVENTARIO DEL CONJUNTO DE DATOS
+
+Para cada fichero .nc muestra su clase, presión, temperatura, serie, número de frames y número de partículas,
+y al final un resumen por clase.
+
+USO (desde la carpeta raíz):    python scripts/explorar_dataset.py
+Guarda la tabla en:     resultados/inventario.csv
+Guarda el resumen en:   resultados/inventario_resumen.txt
+"""
+
+import csv
+from pathlib import Path
+
+from estructuras2d.lectura import leer_frames, listar_ficheros
+
+
+RAIZ = Path(__file__).resolve().parents[1]
+CARPETA_DATOS = RAIZ / "datos" / "HSSS_2D"
+SALIDA = RAIZ / "resultados" / "inventario.csv"
+SALIDA_RESUMEN = RAIZ / "resultados" / "inventario_resumen.txt"
+
+
+def main():
+    """Recorre los ficheros y guarda la tabla y el resumen"""
+    # una fila por fichero
+    filas = []
+    for info in listar_ficheros(CARPETA_DATOS):
+        frames = leer_frames(info.ruta)
+        fila = {
+            "fichero": info.ruta.name,
+            "etiqueta": info.etiqueta,
+            "presion": info.presion,
+            "temperatura": info.temperatura,
+            "serie": info.serie,
+            "n_frames": len(frames),
+            "n_particulas": frames[0].n_particulas,
+        }
+        filas.append(fila)
+        print(f"{fila['fichero']:45} {fila['etiqueta']:7} serie={fila['serie']:10} "
+              f"frames={fila['n_frames']:3} N={fila['n_particulas']}")
+
+    # guardar la tabla
+    SALIDA.parent.mkdir(exist_ok=True)
+    with open(SALIDA, "w", newline="", encoding="utf-8") as f:
+        escritor = csv.DictWriter(f, fieldnames=list(filas[0].keys()))
+        escritor.writeheader()
+        escritor.writerows(filas)
+
+    # resumen por clase: ficheros, frames y series
+    resumen = {}
+    todas_series = set()
+    total_frames = 0
+    for fila in filas:
+        etiqueta = fila["etiqueta"]
+        if etiqueta not in resumen:
+            resumen[etiqueta] = {"ficheros": 0, "frames": 0, "series": set()}
+        resumen[etiqueta]["ficheros"] += 1
+        resumen[etiqueta]["frames"] += fila["n_frames"]
+        resumen[etiqueta]["series"].add(fila["serie"])
+        todas_series.add(fila["serie"])
+        total_frames += fila["n_frames"]
+
+    lineas = []
+    lineas.append("Resumen por clase:")
+    for etiqueta in sorted(resumen):
+        r = resumen[etiqueta]
+        series = ", ".join(sorted(r["series"]))
+        lineas.append(f"  {etiqueta:7} ficheros={r['ficheros']:3} frames={r['frames']:5} "
+                      f"series={len(r['series'])} ({series})")
+    lineas.append("")
+    lineas.append(f"Total: {len(filas)} ficheros, {total_frames} frames, {len(todas_series)} series")
+
+    texto = "\n".join(lineas)
+    print()
+    print(texto)
+    SALIDA_RESUMEN.write_text(texto + "\n", encoding="utf-8")
+    print(f"Tabla guardada en {SALIDA}")
+    print(f"Resumen guardado en {SALIDA_RESUMEN}")
+
+
+if __name__ == "__main__":
+    main()

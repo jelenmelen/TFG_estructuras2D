@@ -1,0 +1,10 @@
+"""
+estructuras2d: reconocimiento y clasificación de estructuras bidimensionales
+
+Módulos (versión en CPU):
+  lectura           -> lectura de los ficheros .nc y de su información
+  periodicidad      -> condiciones periódicas e imagen mínima
+  vecinos           -> búsqueda de vecinos (bucles, fuerza bruta, listas de celdas y árbol k-d)
+  parametros_orden  -> parámetros de orden psi_k
+  redes             -> redes perfectas para las pruebas
+"""
