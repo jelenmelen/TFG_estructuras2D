@@ -76,10 +76,63 @@ también se dibuja en su parche (está a distancia 0, menor que R).
 - La Memoria de Seguimiento (v9) describe un histograma 2D suavizado: hay que
   actualizar ese apartado en la memoria final.
 
-**Para la memoria.** En SQ, HEX, H y el fluido el signo de phi_5 y phi_7 cambia de una
-partícula a otra (cerca de la mitad son positivos), por el ruido térmico. Con el
-logaritmo con signo la media sale cercana a 0 y la desviación es de unos 10-15: la
-desviación refleja sobre todo el orden de magnitud de phi. Son valores pequeños, pero
-por encima del redondeo de float64.
+**Para la memoria.** En φ5–φ7 el signo cambia con facilidad de una partícula a otra y por
+eso su desviación es grande.
 
-**Pendiente:** valor de ε en el logaritmo.
+
+## 3. Cálculo de los momentos de Hu (30/11/2026)
+
+**Decisión.**
+- Logaritmo con signo, por partícula y antes de resumir: -signo(h) · log10(|h| + ε),
+  con ε = 1e-30.
+- Los momentos centrales µ se calculan de forma directa, con las coordenadas ya centradas
+  en el centroide, y no a partir de los momentos sin centrar.
+
+**Justificación** (un frame por clase, mismos parches, ventana ampliada):
+- |φ5| es del orden de 4e-15 en HEX y 3e-13 en SQ. No es redondeo: el error de float64
+  frente a longdouble es de unos 3e-27 en HEX. Con ε = 1e-30 no se recorta ningún valor del
+  conjunto medido (el menor |φ| es 1e-21) y ε también se puede representar en float32.
+- Error absoluto de float32 frente a float64 (percentil 99, momentos centrales directos y
+  posiciones en float32):
+
+  | Clase | | φ3 | φ4 | φ5 | φ6 | φ7 |
+  |---|---|---|---|---|---|---|
+  | SQ | mediana de abs(φ) | 5e-6 | 4e-7 | 3e-13 | 8e-10 | 3e-13 |
+  | SQ | error de float32 | 3e-10 | 2e-10 | 1e-15 | 1e-12 | 1e-15 |
+  | HEX | mediana de abs(φ) | 6e-7 | 5e-8 | 4e-15 | 5e-11 | 4e-15 |
+  | HEX | error de float32 | 3e-10 | 6e-11 | 4e-17 | 2e-13 | 4e-17 |
+
+- Las características (media y desviación) de float32 y float64 se diferencian como mucho
+  en 0,015 y 0,0026. La diferencia viene de las pocas partículas que cambian de signo
+  (0,05 % como mucho con el cálculo directo), porque ahí el logaritmo salta.
+- Con los momentos sin centrar, el error de float32 es bastante mayor (hasta 0,3 % de
+  partículas cambian de signo). Importa para la versión en GPU.
+
+**Limitaciones:**
+- En redes perfectas φ3–φ7 son solo redondeo, en cualquier precisión: ahí no tiene sentido
+  comparar el logaritmo.
+- Al girar el parche, entre el 0 y el 1,14 % de las partículas cambian de signo en φ5–φ7.
+  Por eso el test de rotación de φ5–φ7 no compara partícula a partícula.
+- El signo de φ7 es el contrario al de skimage con la misma imagen, porque skimage usa
+  (fila, columna) y aquí se usa (x, y). Se comprueba trasponiendo la imagen en el test.
+
+
+## 4. Estructura CPU/GPU del código (30/11/2026)
+
+**Decisión.**
+- Un solo código para CPU y GPU en los módulos compartidos: las funciones reciben el módulo
+  (xp = numpy o cupy).
+- Todos los módulos van en src/estructuras2d/, sin subcarpetas. Lo que solo existe en GPU va
+  en ficheros con el prefijo gpu_ (solo esos importan cupy).
+- Las salidas van en resultados/cpu y resultados/gpu.
+
+**Justificación.** Así la comparación de tiempos es entre el mismo algoritmo. Lo valoró el
+cotutor en la carta del 10/11/2026 (apartado 1, "Valoración general": "mismo código
+NumPy/CuPy para CPU y GPU") y en la del 12/11/2026 (apartado 2.1: "la función recibe el
+módulo, numpy o cupy, como parámetro" y "garantiza una comparación equitativa").
+
+**Pendiente para la GPU:**
+- Adaptar periodicidad y parametros_orden a xp cuando empiece la GPU. De momento solo
+  momentos_hu lo está.
+- Las imágenes de los parches ocupan unos 16 GB con 2·10⁶ partículas (P = 32, float64):
+  habrá que trabajar por lotes.

@@ -6,5 +6,6 @@ Módulos (versión en CPU):
   periodicidad      -> condiciones periódicas e imagen mínima
   vecinos           -> búsqueda de vecinos (bucles, fuerza bruta, listas de celdas y árbol k-d)
   parametros_orden  -> parámetros de orden psi_k
+  momentos_hu       -> momentos de Hu de un parche alrededor de cada partícula
   redes             -> redes perfectas para las pruebas
 """

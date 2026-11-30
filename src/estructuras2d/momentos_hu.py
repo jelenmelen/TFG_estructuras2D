@@ -1,0 +1,131 @@
+"""
+MOMENTOS DE HU DE UN PARCHE ALREDEDOR DE CADA PARTÍCULA
+
+Para cada partícula j:
+    1. se toman las partículas a menos de R = 2.5 * d1 de ella (el parche)
+    2. se dibujan en una imagen de P x P píxeles, con una gaussiana de anchura 0.35 * d1 en cada una.
+       La imagen cubre [-(R + 3*sigma), R + 3*sigma] en cada eje, para no cortar las gaussianas del borde
+    3. se calculan los momentos de la imagen y los 7 invariantes de Hu
+    4. se aplica el logaritmo con signo: -signo(h) * log10(|h| + epsilon)
+
+Cada configuración se resume con la media y la desviación típica de los 7 valores: 14 columnas en la matriz.
+
+Este módulo vale para CPU y GPU: las funciones reciben xp (numpy o cupy).
+"""
+
+import numpy as np
+
+RADIO_PARCHE = 2.5      # R, en unidades de d1
+SIGMA = 0.35            # anchura de la gaussiana, en unidades de d1
+MARGEN = 3              # la ventana llega hasta R + MARGEN * sigma
+PIXELES = 32            # P: la imagen es de P x P
+EPSILON = 1e-30         # evita log10(0)
+N_HU = 7
+
+
+def imagenes_parche(vecinos, d1, pixeles=PIXELES, xp=np):
+    """Imagen del parche de cada partícula: array (N, P, P), con la y en las filas y la x en las columnas.
+        vecinos: resultado de una búsqueda por radio con rc = RADIO_PARCHE * d1.
+                 No valen las vecinas de psi_k, que se buscan con un radio menor (1.3 * d1).
+
+        La gaussiana en 2D es el producto de una en x y otra en y, así que la imagen es un producto de matrices."""
+    desplazamientos = vecinos.desplazamientos       # (N, M, 2)
+    tipo = desplazamientos.dtype
+    d1 = float(d1)
+    radio = RADIO_PARCHE * d1
+    if bool(xp.any(vecinos.distancias >= radio)):
+        raise ValueError(f"Hay vecinas a {radio:.3f} o más: hay que buscarlas con radio RADIO_PARCHE * d1")
+    sigma = SIGMA * d1
+    borde = radio + MARGEN * sigma
+    lado = 2 * borde / pixeles
+
+    centros = -borde + (xp.arange(pixeles, dtype=tipo) + 0.5) * lado     # centro de cada píxel, (P,)
+    dx = centros - desplazamientos[:, :, 0, None]                        # (N, M, P)
+    dy = centros - desplazamientos[:, :, 1, None]
+    gx = xp.exp(-dx**2 / (2 * sigma**2))
+    gy = xp.exp(-dy**2 / (2 * sigma**2))
+    gx = gx * vecinos.mascara[:, :, None]                                # los huecos no se dibujan
+    imagenes = xp.matmul(gy.transpose(0, 2, 1), gx)                      # (N, P, P)
+
+    # la propia partícula, en el centro
+    g0 = xp.exp(-centros**2 / (2 * sigma**2))
+    return imagenes + xp.outer(g0, g0)
+
+
+
+def _potencias(c, xp):
+    """Potencias 0, 1, 2 y 3 de las coordenadas: (N, P) -> (N, 4, P)"""
+    c2 = c * c
+    c3 = c2 * c
+    return xp.stack((xp.ones_like(c), c, c2, c3), axis=1)
+
+
+
+def momentos_hu(imagenes, xp=np):
+    """Los 7 invariantes de Hu de cada imagen: (N, P, P) -> (N, 7)
+        Los momentos centrales se calculan con las coordenadas ya centradas: en float32 el error es
+        menor que si se obtienen a partir de los momentos sin centrar."""
+    pixeles = imagenes.shape[-1]
+    tipo = imagenes.dtype
+    c = xp.arange(pixeles, dtype=tipo)          # coordenada de cada píxel
+
+    # centroide de cada imagen
+    m00 = imagenes.sum(axis=(1, 2))
+    xc = xp.matmul(imagenes.sum(axis=1), c) / m00
+    yc = xp.matmul(imagenes.sum(axis=2), c) / m00
+
+    # momentos centrales: mu[:, q, p] = suma de x^p * y^q * imagen
+    potencias_x = _potencias(c - xc[:, None], xp)
+    potencias_y = _potencias(c - yc[:, None], xp)
+    mu = xp.matmul(xp.matmul(potencias_y, imagenes), potencias_x.transpose(0, 2, 1))
+
+    # momentos normalizados: eta_pq = mu_pq / m00^(1 + (p + q) / 2)
+    norma2 = m00**2
+    norma3 = m00**2.5
+    n20 = mu[:, 0, 2] / norma2
+    n02 = mu[:, 2, 0] / norma2
+    n11 = mu[:, 1, 1] / norma2
+    n30 = mu[:, 0, 3] / norma3
+    n03 = mu[:, 3, 0] / norma3
+    n21 = mu[:, 1, 2] / norma3
+    n12 = mu[:, 2, 1] / norma3
+
+    # combinaciones que se repiten en las fórmulas
+    s = n30 + n12
+    t = n21 + n03
+    u = n30 - 3 * n12
+    w = 3 * n21 - n03
+    a = s * (s**2 - 3 * t**2)
+    b = t * (3 * s**2 - t**2)
+
+    h1 = n20 + n02
+    h2 = (n20 - n02)**2 + 4 * n11**2
+    h3 = u**2 + w**2
+    h4 = s**2 + t**2
+    h5 = u * a + w * b
+    h6 = (n20 - n02) * (s**2 - t**2) + 4 * n11 * s * t
+    h7 = w * a - u * b
+    return xp.stack((h1, h2, h3, h4, h5, h6, h7), axis=1)
+
+
+
+def log_con_signo(h, xp=np):
+    """-signo(h) * log10(|h| + epsilon): los valores abarcan muchos órdenes de magnitud"""
+    return -xp.sign(h) * xp.log10(xp.abs(h) + EPSILON)
+
+
+
+def resumir_hu(vecinos, d1, pixeles=PIXELES, xp=np):
+    """Resumen de una configuración: media y desviación típica de los 7 valores, después del logaritmo
+        vecinos: las de la búsqueda con radio RADIO_PARCHE * d1 (ver imagenes_parche)
+        Devuelve un diccionario con el nombre de cada columna: {"hu1_media": ..., "hu1_std": ..., ...}"""
+    imagenes = imagenes_parche(vecinos, d1, pixeles, xp)
+    valores = log_con_signo(momentos_hu(imagenes, xp), xp)
+    medias = valores.mean(axis=0)
+    desviaciones = valores.std(axis=0)
+
+    fila = {}
+    for i in range(N_HU):
+        fila[f"hu{i + 1}_media"] = float(medias[i])
+        fila[f"hu{i + 1}_std"] = float(desviaciones[i])
+    return fila

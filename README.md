@@ -2,7 +2,7 @@
 
 Trabajo Fin de Grado (ETSIINF, UPM). A partir de simulaciones 2D de partículas
 core-corona se calculan descriptores de cada configuración (parámetros de orden
-y, más adelante, momentos de Hu) y se clasifica su estructura: fluido, cuadrada
+y momentos de Hu) y se clasifica su estructura: fluido, cuadrada
 (SQ), H, sigma o hexagonal (HEX).
 
 ## Instalación
@@ -38,17 +38,42 @@ Las salidas se guardan en `resultados/`. Lo que depende de la versión va en
 
 ## Estructura
 
-- `src/estructuras2d/`: lectura, condiciones periódicas, vecinos, parámetros de orden y redes de prueba
-- `tests/`: pruebas
-- `scripts/`: programas que generan los resultados
-- `docs/DECISIONES.md`: decisiones de diseño y su justificación
+```
+├── src/estructuras2d/
+│   ├── __init__.py           lista de módulos
+│   ├── lectura.py            lee los ficheros .nc y su información
+│   ├── periodicidad.py       condiciones periódicas e imagen mínima
+│   ├── vecinos.py            búsqueda de vecinas (por radio y por número fijo)
+│   ├── parametros_orden.py   parámetros de orden psi_k y su resumen
+│   ├── momentos_hu.py        momentos de Hu de un parche por partícula (compartido CPU/GPU, xp)
+│   └── redes.py              redes perfectas para las pruebas
+├── tests/
+│   ├── conftest.py           dónde están los datos
+│   ├── test_lectura.py       lectura de los datos
+│   ├── test_periodicidad.py  condiciones periódicas
+│   ├── test_vecinos.py       búsqueda de vecinas
+│   ├── test_parametros_orden.py  psi_k y valores de referencia
+│   └── test_momentos_hu.py   momentos de Hu
+├── scripts/
+│   ├── explorar_dataset.py   inventario del conjunto de datos
+│   ├── dibujar_redes.py      figura de las redes de prueba
+│   └── psi_un_frame.py       psi_k por clase y tiempos de la búsqueda de vecinas
+├── docs/
+│   └── DECISIONES.md         decisiones de diseño y su justificación
+├── datos/                    ficheros .nc (no se suben al repositorio)
+├── resultados/               salidas generadas (no se suben al repositorio)
+│   └── cpu/                  lo que depende de la versión en CPU
+├── pyproject.toml            configuración del paquete y de pytest
+├── requirements.txt          dependencias de la versión en CPU
+└── requirements-gpu.txt      dependencias de la GPU (clúster)
+```
 
 ## Estado
 
 - [x] Lectura de los datos y condiciones periódicas
 - [x] Búsqueda de vecinas en CPU (bucles, fuerza bruta, listas de celdas y árbol k-d)
 - [x] Parámetros de orden en CPU
-- [ ] Momentos de Hu
+- [x] Momentos de Hu en CPU
 - [ ] Matriz de características
 - [ ] Integración con scikit-learn
 - [ ] Versión en GPU
