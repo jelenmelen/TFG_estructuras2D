@@ -24,11 +24,11 @@ N_HU = 7
 
 
 def imagenes_parche(vecinos, d1, pixeles=PIXELES, xp=np):
-    """Imagen del parche de cada partícula: array (N, P, P), con la y en las filas y la x en las columnas.
-        vecinos: resultado de una búsqueda por radio con rc = RADIO_PARCHE * d1.
-                 No valen las vecinas de psi_k, que se buscan con un radio menor (1.3 * d1).
+    """Imagen del parche de cada partícula: array (N, P, P), con la y en las filas y la x en las columnas
+        vecinos: resultado de una búsqueda por radio con rc = RADIO_PARCHE * d1
+                 No valen las vecinas de psi_k, que se buscan con un radio menor (1.3 * d1)
 
-        La gaussiana en 2D es el producto de una en x y otra en y, así que la imagen es un producto de matrices."""
+        La gaussiana en 2D es el producto de una en x y otra en y, así que la imagen es un producto de matrices"""
     desplazamientos = vecinos.desplazamientos       # (N, M, 2)
     tipo = desplazamientos.dtype
     d1 = float(d1)

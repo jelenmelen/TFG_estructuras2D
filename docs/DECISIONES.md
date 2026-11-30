@@ -136,3 +136,24 @@ módulo, numpy o cupy, como parámetro" y "garantiza una comparación equitativa
   momentos_hu lo está.
 - Las imágenes de los parches ocupan unos 16 GB con 2·10⁶ partículas (P = 32, float64):
   habrá que trabajar por lotes.
+
+
+## 5. Dónde se buscan las vecinas de psi y las del parche (30/11/2026)
+
+**Problema.** psi_k y los momentos de Hu necesitan vecinas buscadas con radios distintos
+(1,3 · d1 y 2,5 · d1). Si a imagenes_parche se le pasan las de psi, no da ningún error: el
+resultado es otro. La comprobación que tiene solo detecta vecinas demasiado lejanas.
+
+**Opciones:**
+- A. Que Vecinos guarde el radio e imagenes_parche exija el suyo. Lo detecta siempre, pero
+  hay que cambiar Vecinos y todas las búsquedas.
+- B. Que resumir_hu busque las vecinas por dentro. Evita el error, pero ata momentos_hu a
+  cKDTree y deja de ser compartido con la GPU.
+- C. Que matriz.py haga las dos búsquedas en un solo sitio, con los nombres vecinos_psi y
+  vecinos_parche.
+
+**Decisión: C.** No cambia lo que ya funciona, momentos_hu sigue siendo compartido y las dos
+búsquedas quedan en un único punto, que se comprueba con un test.
+
+**Limitación.** Si se llama a imagenes_parche fuera de matriz.py, hay que pasarle las vecinas
+correctas (está en su docstring).
