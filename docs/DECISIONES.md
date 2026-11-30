@@ -34,13 +34,40 @@ en lugar de un número fijo de vecinas.
   en esas partículas psi_k no mide orden de verdad.
 - Si una partícula no tiene vecinas, psi_k no está definido (NaN) y se excluye
   de la media de la configuración.
-- El factor 1,3 es una elección: falta validarlo con la función de distribución
-  radial g(r) (hueco entre la primera y la segunda capa de vecinas).
+- El factor 1,3 es una elección: validado con g(r), ver abajo.
 - d1 es una media: si en un mismo frame hay zonas más densas que otras,
   el mismo rc puede quedarse corto o largo según la zona.
 
-**Pendiente:** comprobar 1,3 con g(r) por estructura y temperatura, y decidir si
-las partículas con menos de 2 o 3 vecinas se excluyen del promedio.
+**Comprobación con g(r)** (30/11/2026; todos los frames, scripts/g_r.py):
+- En las clases ordenadas 1,3 cae en el hueco entre la primera y la segunda capa: g(1,3) media
+  de 0,010 en SQ, 0,016 en H, 0,008 en SIGMA y 0,000 en HEX.
+- % de partículas con las vecinas esperadas (SQ 4, H y SIGMA 5, HEX 6), media de los frames:
+
+  | Factor | SQ | H | SIGMA | HEX |
+  |---|---|---|---|---|
+  | 1,25 | 99,9 | 98,9 | 99,9 | 100 |
+  | 1,30 | 99,8 | 99,0 | 99,8 | 100 |
+  | 1,35 | 98,2 | 98,0 | 99,0 | 100 |
+  | 1,40 | 75,2 | 87,7 | 91,0 | 100 |
+
+  1,25 y 1,30 son casi iguales; 1,40 ya falla (menos en HEX).
+- En 24 de los 176 frames de H no hay hueco limpio (g > 0,02 en el mínimo), y tampoco en 10 de los
+  176 de SIGMA y 7 de los 88 de SQ. En H y SIGMA son casi todos de T = 0,25 (H-p10, H-p12 y
+  SIG-p12). El peor frame es uno de H-p10-T0.25, con un 83,7 % de partículas con 5 vecinas.
+- En el fluido no hay hueco en ninguno de los 198 frames: el primer mínimo está hacia 1,31 · d1,
+  con g ≈ 0,56 de media. Ahí 1,3 es un convenio.
+- Los umbrales con los que se informa (g(1,3) ≤ 0,05 y como mucho un punto menos que el mejor
+  factor) se fijaron después de ver los datos. Usar la etiqueta para saber las vecinas esperadas
+  es validación estructural, no acierto del clasificador.
+
+**Comparación con nj fijas** (media de los frames; ruido de 0,02 · d1 por coordenada, semilla 0):
+- Con el nj correcto de cada clase (4, 5 y 6) los resultados son casi los del radio. Con otro nj
+  se cuela o falta una parte de la segunda capa y, al mover las partículas un poco, cambian de
+  vecinas entre el 18 y el 66 % de ellas. Con el radio cambian menos del 0,3 % (clases ordenadas).
+- En el fluido ningún criterio destaca: cambian el 9,8 % con el radio y entre el 8 y el 11 %
+  con nj fijas.
+
+**Pendiente:** decidir si las partículas con menos de 2 o 3 vecinas se excluyen del promedio.
 
 ## 2. Imagen del parche para los momentos de Hu (30/11/2026)
 
@@ -170,4 +197,4 @@ modelo de CPU y los hilos lógicos.
 ## Pendiente para el final de la parte de CPU
 
 - scripts/ver_matriz.py: figuras de la matriz para la memoria (dispersión por clase y separación
-  de cada característica).
+  de cada característica). Salidas en resultados/analisis/, como las de g_r.py.

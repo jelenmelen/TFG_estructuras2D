@@ -8,5 +8,6 @@ Módulos (versión en CPU):
   parametros_orden  -> parámetros de orden psi_k
   momentos_hu       -> momentos de Hu de un parche alrededor de cada partícula
   matriz            -> matriz de características (una fila por frame, en CPU)
+  distribucion_radial -> g(r) y comprobación del radio de corte
   redes             -> redes perfectas para las pruebas
 """
