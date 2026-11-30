@@ -39,7 +39,7 @@ def test_con_las_vecinas_de_psi_hu_no_coincide(carpeta_datos):
     c = _frame_h(carpeta_datos)
     caracteristicas, _ = mt.calcular_fila(c)
     d1 = v.distancia_primera_vecina(c.posiciones, c.caja)
-    vecinos_psi = v.radio_kdtree(c.posiciones, c.caja, mt.FACTOR_RC * d1)
+    vecinos_psi = v.radio_kdtree(c.posiciones, c.caja, v.FACTOR_RC * d1)
     equivocado = mh.resumir_hu(vecinos_psi, d1)
     assert abs(equivocado["hu1_media"] - caracteristicas["hu1_media"]) > 0.01
 

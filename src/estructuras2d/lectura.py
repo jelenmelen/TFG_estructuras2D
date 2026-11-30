@@ -23,7 +23,7 @@ CLASES = {"FLU": "FLUIDO", "SQ": "SQ", "H": "H", "SIG": "SIGMA", "HEX": "HEX"}
 # variables del fichero .nc que se usan
 VARIABLES = ("coordinates", "cell_origin", "cell_lengths", "id")
 
-# expresión regular para extraer la información del nombre del fichero (?P<nombre>... es un grupo con nombre)
+# expresión regular para extraer la información del nombre del fichero ((?P<nombre>...) es un grupo con nombre)
 # ayuda visual: movie-l[1.40]-[H]-p[12]-T[0.1].nc
 # delta: diámetro de la corona / del núcleo (1.40 en el dataset HSSS_2D)
 _PATRON = re.compile(
@@ -38,7 +38,7 @@ class InfoFichero:
     """Información que se saca del nombre de un fichero"""
     ruta: Path
     etiqueta: str        # SQ, HEX, H, SIGMA o FLUIDO
-    presion: float       # la presion final, si se comprime
+    presion: float       # la presión final, si se comprime
     temperatura: float
     serie: str           # grupo para la validación cruzada, p. ej. "H-p12"
 
@@ -69,22 +69,22 @@ def info_fichero(ruta):
     p_inicial = float(m["p"])           # presión inicial
     p_final = float(m["p_final"]) if m["p_final"] else p_inicial  # si no se comprime, p_final = p_inicial
     return InfoFichero(
-        ruta = ruta,
-        etiqueta = etiqueta,
-        presion = p_final,
-        temperatura = float(m["T"]),
-        serie = f"{etiqueta}-p{m['p']}",
+        ruta=ruta,
+        etiqueta=etiqueta,
+        presion=p_final,
+        temperatura=float(m["T"]),
+        serie=f"{etiqueta}-p{m['p']}",
     )
 
 
 def listar_ficheros(carpeta_datos):
     """Devuelve la información de todos los ficheros .nc que hay dentro de la carpeta
-        (buscando también en las subcarpetas), ordenada por nombre"""
+        (buscando también en las subcarpetas), ordenada por ruta (carpeta y nombre)"""
     rutas = sorted(Path(carpeta_datos).rglob("*.nc"))   # rglob busca dentro de la carpeta y sus subcarpetas
     infos = []
     for ruta in rutas:
         infos.append(info_fichero(ruta))
-    return infos                                         # devuelve una lista ordenada por nombre de fichero
+    return infos                                         # devuelve una lista ordenada por ruta
 
 
 def _leer_variables(ruta):

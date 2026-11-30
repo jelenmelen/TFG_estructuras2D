@@ -52,7 +52,6 @@ def test_red_agitada_psi_baja_pero_sigue_alto():
     assert 0.9 < media < 1.0
 
 
-
 # ---------------------------------------------------------------------------------------
 #   INVARIANCIAS
 # ---------------------------------------------------------------------------------------
@@ -80,7 +79,6 @@ def test_modulo_invariante_a_rotaciones():
         despues = po.psi_k(vec, k)
         assert np.allclose(np.abs(antes), np.abs(despues))
         assert np.allclose(despues, antes * np.exp(1j * k * alfa))
-
 
 
 # ---------------------------------------------------------------------------------------
@@ -117,7 +115,6 @@ def test_resumir_tiene_tres_columnas_por_orden():
     assert len(fila) == 3 * len(po.ORDENES)
     assert "psi12_std" in fila
     assert "psi12_global" in fila
-
 
 
 # ---------------------------------------------------------------------------------------

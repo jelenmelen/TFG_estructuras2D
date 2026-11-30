@@ -12,7 +12,6 @@ Se guarda en resultados/analisis/:
     g_r.csv                  una fila por fichero
 """
 
-import csv
 from pathlib import Path
 
 import matplotlib
@@ -21,6 +20,7 @@ import matplotlib.pyplot as plt
 import numpy as np
 
 from estructuras2d import distribucion_radial as dr
+from estructuras2d import matriz as mt
 from estructuras2d import parametros_orden as po
 from estructuras2d import vecinos as v
 from estructuras2d.lectura import CLASES, leer_frames, listar_ficheros
@@ -31,25 +31,24 @@ RAIZ = Path(__file__).resolve().parents[1]
 CARPETA_DATOS = RAIZ / "datos" / "HSSS_2D"
 CARPETA_SALIDA = RAIZ / "resultados" / "analisis"
 
-FACTOR = 1.3                                    # el criterio del TFG
+FACTOR = v.FACTOR_RC                            # el criterio del TFG
 FACTORES = [1.15, 1.20, 1.25, 1.30, 1.35, 1.40, 1.45, 1.50, 1.55, 1.60]
 UMBRAL_G = 0.05                                 # g(1.3) en las clases ordenadas
 UMBRAL_PUNTOS = 1.0                             # diferencia con el mejor factor
 NJ = (4, 5, 6)
 RUIDO = 0.02                                    # en unidades de d1
 SEMILLA = 0
-CRITERIOS = ("radio 1.3*d1", "4 fijas", "5 fijas", "6 fijas")
-
+CRITERIO_RADIO = f"radio {FACTOR}*d1"
+CRITERIOS = (CRITERIO_RADIO, "4 fijas", "5 fijas", "6 fijas")
 
 
 def buscar(criterio, config):
     """Vecinas de una configuración con uno de los criterios"""
-    if criterio == "radio 1.3*d1":
+    if criterio == CRITERIO_RADIO:
         rc = v.radio_relativo(config.posiciones, config.caja, FACTOR)
         return v.radio_kdtree(config.posiciones, config.caja, rc)
     nj = int(criterio[0])
     return v.fijas_kdtree(config.posiciones, config.caja, nj)
-
 
 
 def analizar_frame(config, etiqueta):
@@ -74,7 +73,7 @@ def analizar_frame(config, etiqueta):
     for criterio in CRITERIOS:
         antes = buscar(criterio, config)
         despues = buscar(criterio, movida)
-        if criterio == "radio 1.3*d1":
+        if criterio == CRITERIO_RADIO:
             n_radio = antes.n_vecinas
         medias = []
         cambios = []
@@ -96,14 +95,12 @@ def analizar_frame(config, etiqueta):
     return datos
 
 
-
 def columna(frames, nombre):
     """Array con un mismo dato de todos los frames"""
     valores = []
     for datos in frames:
         valores.append(datos[nombre])
     return np.array(valores)
-
 
 
 def columna_criterio(frames, nombre, criterio):
@@ -114,22 +111,20 @@ def columna_criterio(frames, nombre, criterio):
     return np.array(valores)
 
 
-
 def tabla_minimos(por_clase, lineas):
-    """Primer mínimo de g(r) y valor en 1.3 por clase"""
+    """Primer mínimo de g(r) y valor en FACTOR por clase"""
     lineas.append("Primer mínimo de g(r) (entre el primer pico y el segundo; r en unidades de d1)")
-    lineas.append(f"  {'clase':<8}  {'frames':>6}  {'r mín':>6}  {'g mín media':>11}  {'g mín máx':>9}  "
-                  f"{'g(1.3) media':>12}  {'g(1.3) máx':>10}  {'sin hueco':>9}")
+    lineas.append(f"  {'clase':<8}  {'frames':>6}  {'r mín (mediana)':>15}  {'g mín media':>11}  {'g mín máx':>9}  "
+                  f"{f'g({FACTOR}) media':>12}  {f'g({FACTOR}) máx':>10}  {'sin hueco':>9}")
     for etiqueta, frames in por_clase.items():
         r_min = columna(frames, "r_minimo")
         g_min = columna(frames, "g_minimo")
         g_factor = columna(frames, "g_factor")
         sin_hueco = int(np.sum(g_min > dr.HUECO))
-        lineas.append(f"  {etiqueta:<8}  {len(frames):>6}  {np.median(r_min):>6.2f}  {g_min.mean():>11.3f}  "
+        lineas.append(f"  {etiqueta:<8}  {len(frames):>6}  {np.median(r_min):>15.2f}  {g_min.mean():>11.3f}  "
                       f"{g_min.max():>9.3f}  {g_factor.mean():>12.3f}  {g_factor.max():>10.3f}  {sin_hueco:>9}")
     lineas.append(f"  (sin hueco: frames con g > {dr.HUECO} en el mínimo)")
     lineas.append("")
-
 
 
 def tabla_factores(por_clase, lineas):
@@ -150,11 +145,10 @@ def tabla_factores(por_clase, lineas):
     lineas.append("")
 
 
-
 def comparar_umbrales(por_clase, lineas):
     """Compara los resultados con los umbrales, sin elegir el radio"""
-    lineas.append(f"Comparación con los umbrales (g(1.3) media <= {UMBRAL_G}; "
-                  f"a menos de {UMBRAL_PUNTOS} punto del mejor factor)")
+    lineas.append(f"Comparación con los umbrales (g({FACTOR}) media <= {UMBRAL_G}; "
+                  f"como mucho {UMBRAL_PUNTOS} punto menos que el mejor factor)")
     i_factor = FACTORES.index(FACTOR)
     for etiqueta, frames in por_clase.items():
         if etiqueta not in dr.VECINAS_ESPERADAS:
@@ -165,19 +159,21 @@ def comparar_umbrales(por_clase, lineas):
         diferencia = medias[mejor] - medias[i_factor]
         cumple = g_media <= UMBRAL_G and diferencia <= UMBRAL_PUNTOS
         texto = "dentro" if cumple else "FUERA"
-        lineas.append(f"  {etiqueta:<8}  g(1.3) = {g_media:.3f}   mejor factor {FACTORES[mejor]:.2f} "
-                      f"({medias[mejor]:.2f} %), con 1.3 {medias[i_factor]:.2f} %   -> {texto}")
+        lineas.append(f"  {etiqueta:<8}  g({FACTOR}) = {g_media:.3f}   mejor factor {FACTORES[mejor]:.2f} "
+                      f"({medias[mejor]:.2f} %), con {FACTOR} {medias[i_factor]:.2f} %   -> {texto}")
     lineas.append("  El fluido no se compara: no tiene hueco entre capas ni un número de vecinas esperado.")
     lineas.append("")
-
 
 
 def tabla_criterios(por_clase, lineas):
     """Comparación de los criterios de vecindad por clase"""
     lineas.append("Criterios de vecindad (media de los frames)")
-    lineas.append("  sobran y faltan: respecto a las vecinas a menos de 1.3*d1 (favorecen al radio por construcción)")
-    lineas.append(f"  cambian: % de partículas con alguna vecina distinta al mover {RUIDO}*d1 (semilla {SEMILLA}); "
-                  f"cambio psi: media de | |psi_k|' - |psi_k| |")
+    lineas.append(f"  sobran: % de las elegidas que están a {FACTOR}*d1 o más; "
+                  f"faltan: % de las que hay a menos de {FACTOR}*d1 y no se eligen")
+    lineas.append("  (sobran y faltan favorecen al radio por construcción)")
+    lineas.append(f"  cambian: % de partículas con alguna vecina distinta al mover las partículas con "
+                  f"ruido gaussiano de desviación {RUIDO}*d1 por coordenada (semilla {SEMILLA})")
+    lineas.append("  cambio psi: media de | |psi_k|' - |psi_k| | en las partículas y los 4 órdenes")
     cabecera = f"  {'clase':<8}  {'criterio':<14}"
     for k in po.ORDENES:
         cabecera += f"  {'psi' + str(k):>6}"
@@ -190,7 +186,7 @@ def tabla_criterios(por_clase, lineas):
                 texto += f"  {valor:>6.3f}"
             sobran = 0.0
             faltan = 0.0
-            if criterio != "radio 1.3*d1":
+            if criterio != CRITERIO_RADIO:
                 nj = int(criterio[0])
                 sobran = columna_criterio(frames, "sobran", nj).mean()
                 faltan = columna_criterio(frames, "faltan", nj).mean()
@@ -199,7 +195,6 @@ def tabla_criterios(por_clase, lineas):
             texto += f"  {sobran:>8.2f}  {faltan:>8.2f}  {cambian:>9.2f}  {cambio:>10.4f}"
             lineas.append(texto)
         lineas.append("")
-
 
 
 def tabla_sin_hueco(por_clase, lineas):
@@ -218,9 +213,8 @@ def tabla_sin_hueco(por_clase, lineas):
     lineas.append("")
 
 
-
 def guardar_csv(por_fichero):
-    """Una fila por fichero, con presión y temperatura"""
+    """Guarda g_r.csv: una fila por fichero, con presión y temperatura"""
     filas = []
     for nombre, frames in por_fichero.items():
         info = frames[0]["info"]
@@ -233,21 +227,17 @@ def guardar_csv(por_fichero):
             "r_minimo": np.median(columna(frames, "r_minimo")),
             "g_minimo_media": columna(frames, "g_minimo").mean(),
             "g_minimo_max": columna(frames, "g_minimo").max(),
-            "g_1.3_media": columna(frames, "g_factor").mean(),
+            f"g_{FACTOR}_media": columna(frames, "g_factor").mean(),
             "frames_sin_hueco": int(np.sum(columna(frames, "g_minimo") > dr.HUECO)),
-            "esperadas_1.3_media": "",
-            "esperadas_1.3_peor": "",
+            f"esperadas_{FACTOR}_media": "",
+            f"esperadas_{FACTOR}_peor": "",
         }
         if info.etiqueta in dr.VECINAS_ESPERADAS:
             valores = columna(frames, "esperadas")[:, FACTORES.index(FACTOR)]
-            fila["esperadas_1.3_media"] = valores.mean()
-            fila["esperadas_1.3_peor"] = valores.min()
+            fila[f"esperadas_{FACTOR}_media"] = valores.mean()
+            fila[f"esperadas_{FACTOR}_peor"] = valores.min()
         filas.append(fila)
-    with open(CARPETA_SALIDA / "g_r.csv", "w", newline="", encoding="utf-8") as f:
-        escritor = csv.DictWriter(f, fieldnames=list(filas[0].keys()))
-        escritor.writeheader()
-        escritor.writerows(filas)
-
+    mt.guardar_csv(CARPETA_SALIDA / "g_r.csv", filas)
 
 
 def figura_g_r(por_clase):
@@ -258,7 +248,7 @@ def figura_g_r(por_clase):
         g = columna(frames, "g")
         ax.fill_between(r, g.min(axis=0), g.max(axis=0), color="lightsteelblue", label="mín. y máx. de los frames")
         ax.plot(r, g.mean(axis=0), color="navy", linewidth=1.5, label="media")
-        ax.axvline(FACTOR, color="tab:red", linestyle="--", label="1.3 d1")
+        ax.axvline(FACTOR, color="tab:red", linestyle="--", label=f"{FACTOR} d1")
         ax.axvline(np.median(columna(frames, "r_minimo")), color="tab:green", linestyle=":",
                    label="primer mínimo (mediana)")
         ax.set_ylabel("g(r)")
@@ -270,7 +260,6 @@ def figura_g_r(por_clase):
     fig.tight_layout()
     fig.savefig(CARPETA_SALIDA / "g_r.png", dpi=150)
     plt.close(fig)
-
 
 
 def figura_h_temperatura(frames):
@@ -305,7 +294,6 @@ def figura_h_temperatura(frames):
     plt.close(fig)
 
 
-
 def figura_factores(por_clase):
     """% de partículas con las vecinas esperadas según el factor"""
     fig, ax = plt.subplots(figsize=(8, 5))
@@ -314,14 +302,13 @@ def figura_factores(por_clase):
             continue
         valores = columna(frames, "esperadas")
         ax.plot(FACTORES, valores.mean(axis=0), marker="o", label=f"{etiqueta} ({dr.VECINAS_ESPERADAS[etiqueta]})")
-    ax.axvline(FACTOR, color="black", linestyle="--", label="1.3")
+    ax.axvline(FACTOR, color="black", linestyle="--", label=f"{FACTOR}")
     ax.set_xlabel("factor (rc = factor * d1)")
     ax.set_ylabel("% con las vecinas esperadas")
     ax.legend()
     fig.tight_layout()
     fig.savefig(CARPETA_SALIDA / "factor_rc.png", dpi=150)
     plt.close(fig)
-
 
 
 def main():
@@ -355,7 +342,6 @@ def main():
     figura_h_temperatura(por_clase["H"])
     figura_factores(por_clase)
     print(f"\nGuardado en {CARPETA_SALIDA}")
-
 
 
 if __name__ == "__main__":

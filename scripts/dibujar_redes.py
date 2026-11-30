@@ -20,19 +20,17 @@ from estructuras2d.redes import agitar, red_cuadrada, red_hexagonal
 RAIZ = Path(__file__).resolve().parents[1]
 
 
-
-def vecinas_a_mano(config, i, k):
-    """Las k vecinas más cercanas de la partícula i, mirando todas (solo para dibujar)"""
+def vecinas_a_mano(config, i, nj):
+    """Desplazamientos de la partícula i a sus nj vecinas más cercanas, mirando todas (solo para dibujar)"""
     desplazamientos = imagen_minima(config.posiciones - config.posiciones[i], config.caja)
     distancias = np.linalg.norm(desplazamientos, axis=1)
     distancias[i] = np.inf                      # ella misma no cuenta
-    indices = np.argsort(distancias)[:k]
+    indices = np.argsort(distancias)[:nj]
     return desplazamientos[indices]
 
 
-
-def dibujar(ax, config, k, titulo):
-    """Dibuja una red y los enlaces de dos partículas con sus k vecinas"""
+def dibujar(ax, config, nj, titulo):
+    """Dibuja una red y los enlaces de dos partículas con sus nj vecinas"""
     lx, ly = config.caja
     # borde de la caja
     ax.plot([0, lx, lx, 0, 0], [0, 0, ly, ly, 0], color="gray", linewidth=1)
@@ -44,13 +42,12 @@ def dibujar(ax, config, k, titulo):
     esquina = np.argmin(np.linalg.norm(config.posiciones, axis=1))
     for i, color in [(centro, "tab:red"), (esquina, "tab:orange")]:
         p = config.posiciones[i]
-        for d in vecinas_a_mano(config, i, k):
+        for d in vecinas_a_mano(config, i, nj):
             ax.plot([p[0], p[0] + d[0]], [p[1], p[1] + d[1]], color=color, linewidth=2)
         ax.scatter(p[0], p[1], s=60, color=color, zorder=3)
 
     ax.set_title(titulo)
     ax.set_aspect("equal")       # misma escala en x e y, si no la red se deforma
-
 
 
 def main():
@@ -66,7 +63,6 @@ def main():
     salida.parent.mkdir(exist_ok=True)
     fig.savefig(salida, dpi=150)
     print(f"Figura guardada en {salida}")
-
 
 
 if __name__ == "__main__":

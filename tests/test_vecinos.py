@@ -6,7 +6,7 @@ from estructuras2d.lectura import leer_frames
 from estructuras2d.redes import agitar, red_cuadrada, red_hexagonal
 
 
-def _mismas_vecinas(a,b):
+def _mismas_vecinas(a, b):
     """Comprueba que dos búsquedas dan las mismas vecinas para cada partícula"""
     assert a.mascara.shape[0] == b.mascara.shape[0]
     for i in range(a.mascara.shape[0]):
@@ -109,7 +109,7 @@ def test_radio_celdas_caja_demasiado_pequena():
         v.radio_celdas(pos, caja, rc=6.0)               # 15 / 6 = 2 celdas en y: no hay 3
 
 
-@pytest.mark.parametrize("nj", [4, 5, 6])               # el test se ejecuta 3 veces, una con cada Nj
+@pytest.mark.parametrize("nj", [4, 5, 6])               # el test se ejecuta 3 veces, una con cada nj
 def test_fijas_fuerza_bruta_igual_que_kdtree(nj):
     c = agitar(red_hexagonal(14, 16), 0.08)             # agitada: las distancias ya no empatan
     _mismas_vecinas(v.fijas_fuerza_bruta(c.posiciones, c.caja, nj),

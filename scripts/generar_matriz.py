@@ -22,7 +22,6 @@ CARPETA_DATOS = RAIZ / "datos" / "HSSS_2D"
 CARPETA_SALIDA = RAIZ / "resultados" / "cpu"
 
 
-
 def contar_no_finitos(filas):
     """Número de características que son NaN o infinito"""
     total = 0
@@ -31,7 +30,6 @@ def contar_no_finitos(filas):
             if not np.isfinite(fila[nombre]):
                 total += 1
     return total
-
 
 
 def main():
@@ -74,7 +72,6 @@ def main():
     print(texto)
     (CARPETA_SALIDA / "matriz_resumen.txt").write_text(texto + "\n", encoding="utf-8")
     print(f"\nGuardado en {CARPETA_SALIDA}")
-
 
 
 if __name__ == "__main__":

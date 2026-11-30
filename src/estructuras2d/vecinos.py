@@ -7,7 +7,7 @@ Criterio de vecindad del TFG -------------> RADIO DE CORTE RELATIVO
     (d1 = distancia media a la vecina más próxima en ese frame)
 
 
-También se implementa el criterio de número fijo de vecinas (las Nj más cercanas).
+También se implementa el criterio de número fijo de vecinas (las nj más cercanas).
 Se usa para calcular d1 y para la comparación de criterios de la memoria
 
 Formas de buscar vecinas, de más sencilla a más elaborada:
@@ -16,8 +16,8 @@ Formas de buscar vecinas, de más sencilla a más elaborada:
   3) listas de celdas (NumPy):  solo mira las celdas de alrededor (coste N)
   4) árbol k-d (SciPy):         cKDTree, con uno o varios hilos (coste N log N)
 
-Todas devuelven un objeto Vecinos con una tabla (N,M). La fila i guarda los nºs de vecinas de la partícula i.
-Como cada partícula puede tener un número distinto de vecinas, M es el máximo, y en las filas con menos vecinas los huecos
+Todas devuelven un objeto Vecinos con varias tablas de N filas y M columnas (índices, desplazamientos, distancias y máscara).
+En la de índices, la fila i guarda los nºs de vecinas de la partícula i. Como cada partícula puede tener un número distinto de vecinas, M es el máximo, y en las filas con menos vecinas los huecos
 se rellenan con -1 (no corresponden a ninguna partícula). La máscara indica qué huecos tienen una vecina (True) y cuáles no (False)
 """
 
@@ -28,6 +28,9 @@ import numpy as np
 from scipy.spatial import cKDTree
 
 from .periodicidad import imagen_minima
+
+FACTOR_RC = 1.3         # rc = FACTOR_RC * d1, el criterio del TFG
+TIPO = np.float64       # tipo de los desplazamientos y las distancias
 
 
 @dataclass
@@ -59,7 +62,7 @@ def _desde_parejas(i, j, posiciones, caja):
     """
     n = len(posiciones)
 
-    # 1. desplazamiento y distancias de cada pareja (P,2) y (P,)
+    # 1. desplazamiento y distancia de cada pareja (P,2) y (P,)
     d = imagen_minima(posiciones[j] - posiciones[i], caja)
     r = np.linalg.norm(d, axis=-1)
 
@@ -72,12 +75,12 @@ def _desde_parejas(i, j, posiciones, caja):
     r = r[orden]
     conteo = np.bincount(i, minlength=n)        # nº de vecinas de cada partícula
     inicio = np.cumsum(conteo) - conteo         # posición de la primera pareja de cada partícula en los arrays ordenados
-    columna = np.arange(len(i)) - inicio[i]     # col0 para a la 1º vecina, col1 para la 2º, etc.
+    columna = np.arange(len(i)) - inicio[i]     # col0 para la 1ª vecina, col1 para la 2ª, etc.
 
     m = max(int(conteo.max()), 1)               # M: nº máximo de vecinas (al menos 1 columna para que no sea vacío)
     indices = np.full((n, m), -1, dtype=np.int64)
-    desplazamientos = np.zeros((n, m, 2), dtype=np.float64)
-    distancias = np.zeros((n, m), dtype=np.float64)
+    desplazamientos = np.zeros((n, m, 2), dtype=TIPO)
+    distancias = np.zeros((n, m), dtype=TIPO)
     mascara = np.zeros((n, m), dtype=bool)
 
     indices[i, columna] = j
@@ -87,16 +90,14 @@ def _desde_parejas(i, j, posiciones, caja):
     return Vecinos(indices, desplazamientos, distancias, mascara)
 
 
-
 def _distancias2(posiciones, caja, i0, i1):
-    """Distancias al cuadrado entre las partículas i0..i1-1 a todas las demás (i1-i0, N)
+    """Distancias al cuadrado de las partículas i0..i1-1 a todas las demás (i1-i0, N)
        Se calcula por bloques de filas para no crear de golpe una matriz N x N entera."""
     d = imagen_minima(posiciones[None, :, :] - posiciones[i0:i1, None, :], caja)
-    r2 = d[:,:,0]**2 + d[:,:,1]**2
+    r2 = d[:, :, 0]**2 + d[:, :, 1]**2
     filas = np.arange(i1 - i0)
     r2[filas, filas + i0] = np.inf      # una partícula no es vecina de sí misma
     return r2
-
 
 
 # ---------------------------------------------------------------------------------
@@ -121,7 +122,6 @@ def radio_bucles(posiciones, caja, rc):
     return _desde_parejas(i, j, posiciones, caja)
 
 
-
 def radio_fuerza_bruta(posiciones, caja, rc, bloque=512):
     """Vecinas a menos de rc calculando todas las distancias con NumPy."""
     n = len(posiciones)
@@ -138,7 +138,6 @@ def radio_fuerza_bruta(posiciones, caja, rc, bloque=512):
     return _desde_parejas(i, j, posiciones, caja)
 
 
-
 def radio_celdas(posiciones, caja, rc):
     """Vecinas a menos de rc con listas de celdas: es la misma idea que usará el kernel de la GPU
 
@@ -153,8 +152,10 @@ def radio_celdas(posiciones, caja, rc):
     lado = caja / n_celdas          # lado real de cada celda en x e y
 
     # 2) en qué celda está cada partícula
-    cx = np.minimum((posiciones[:, 0] / lado[0]).astype(np.int64), n_celdas[0] - 1)
-    cy = np.minimum((posiciones[:, 1] / lado[1]).astype(np.int64), n_celdas[1] - 1)
+    cx = (posiciones[:, 0] / lado[0]).astype(np.int64)
+    cy = (posiciones[:, 1] / lado[1]).astype(np.int64)
+    cx = np.minimum(cx, n_celdas[0] - 1)        # por redondeo podría salir una celda de más
+    cy = np.minimum(cy, n_celdas[1] - 1)
     celda = cx + cy * n_celdas[0]   # nº de celda (único)
 
     # 3) tabla de celdas: fila c = partículas que hay en la celda c
@@ -177,7 +178,9 @@ def radio_celdas(posiciones, caja, rc):
             vy = (cy + dy) % n_celdas[1]
             candidatas = tabla[vx + vy * n_celdas[0]]   # (N, máximo por celda): partículas de esa celda vecina
             hay = candidatas >= 0                       # False en los huecos (-1)
-            d = imagen_minima(posiciones[np.where(hay, candidatas, 0)] - posiciones[:, None, :], caja)
+            candidatas_validas = np.where(hay, candidatas, 0)   # en los huecos se pone la 0, que luego se descarta
+            d = posiciones[candidatas_validas] - posiciones[:, None, :]
+            d = imagen_minima(d, caja)
             r2 = d[:, :, 0] ** 2 + d[:, :, 1] ** 2
 
             vecina = hay & (r2 < rc * rc) & (candidatas != todas[:, None])
@@ -190,7 +193,6 @@ def radio_celdas(posiciones, caja, rc):
     i = np.concatenate(i_bloques)
     j = np.concatenate(j_bloques)
     return _desde_parejas(i, j, posiciones, caja)
-
 
 
 def radio_kdtree(posiciones, caja, rc, hilos=1):
@@ -212,7 +214,6 @@ def radio_kdtree(posiciones, caja, rc, hilos=1):
     return _desde_parejas(i[vecina], j[vecina], posiciones, caja)
 
 
-
 # ---------------------------------------------------------------------------------
 #   BÚSQUEDA CON NÚMERO FIJO DE VECINAS (para calcular d1 y comparar criterios)
 # ---------------------------------------------------------------------------------
@@ -223,22 +224,21 @@ def _comprobar_nj(n, nj):
         raise ValueError(f"nj = {nj} no vale: con {n} partículas debe estar entre 1 y {n - 1}")
 
 
-
 def fijas_fuerza_bruta(posiciones, caja, nj, bloque=512):
-    """Las Nj vecinas más cercanas, calculando todas las distancias con NumPy"""
+    """Las nj vecinas más cercanas, calculando todas las distancias con NumPy"""
     n = len(posiciones)
     _comprobar_nj(n, nj)
     j = np.zeros((n, nj), dtype=np.int64)
     for i0 in range(0, n, bloque):
         i1 = min(i0 + bloque, n)
         r2 = _distancias2(posiciones, caja, i0, i1)
-        j[i0:i1] = np.argsort(r2, axis=1)[:, :nj]       # las Nj más cercanas de cada fila
-    i = np.repeat(np.arange(n), nj)                     # 0,0,0,0, 1,1,1,1, ... (Nj veces cada una)
+        j[i0:i1] = np.argsort(r2, axis=1)[:, :nj]       # las nj más cercanas de cada fila
+    i = np.repeat(np.arange(n), nj)                     # 0,0,0,0, 1,1,1,1, ... (nj veces cada una)
     return _desde_parejas(i, j.ravel(), posiciones, caja)
 
 
 def fijas_kdtree(posiciones, caja, nj, hilos=1):
-    """Las Nj vecinas más cercanas con cKDTree"""
+    """Las nj vecinas más cercanas con cKDTree"""
     n = len(posiciones)
     _comprobar_nj(n, nj)
     arbol = cKDTree(posiciones, boxsize=caja)
@@ -252,16 +252,16 @@ def fijas_kdtree(posiciones, caja, nj, hilos=1):
     return _desde_parejas(i, j.ravel(), posiciones, caja)
 
 
-
 # ---------------------------------------------------------------------------------
 #   CÁLCULO DE rc = 1.3 * d1 (no es otro criterio: da el valor de rc)
 # ---------------------------------------------------------------------------------
 # distancia_primera_vecina, radio_relativo
 def distancia_primera_vecina(posiciones, caja, hilos=1):
     """d1: distancia media a la vecina más próxima en el frame"""
-    return float(fijas_kdtree(posiciones, caja, 1, hilos).distancias.mean())
+    vecinos = fijas_kdtree(posiciones, caja, 1, hilos)
+    return float(vecinos.distancias.mean())
 
 
-def radio_relativo(posiciones, caja, factor=1.3, hilos=1):
-    """rc = factor * d1 (por defecto 1.3 * d1)"""
+def radio_relativo(posiciones, caja, factor=FACTOR_RC, hilos=1):
+    """rc = factor * d1 (por defecto FACTOR_RC * d1)"""
     return factor * distancia_primera_vecina(posiciones, caja, hilos)

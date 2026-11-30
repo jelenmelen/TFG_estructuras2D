@@ -1,13 +1,13 @@
 """
 estructuras2d: reconocimiento y clasificación de estructuras bidimensionales
 
-Módulos (versión en CPU):
-  lectura           -> lectura de los ficheros .nc y de su información
-  periodicidad      -> condiciones periódicas e imagen mínima
-  vecinos           -> búsqueda de vecinos (bucles, fuerza bruta, listas de celdas y árbol k-d)
-  parametros_orden  -> parámetros de orden psi_k
-  momentos_hu       -> momentos de Hu de un parche alrededor de cada partícula
-  matriz            -> matriz de características (una fila por frame, en CPU)
+Módulos (versión en CPU; momentos_hu vale también para la GPU):
+  lectura             -> lectura de los ficheros .nc y de su información
+  periodicidad        -> condiciones periódicas e imagen mínima
+  vecinos             -> búsqueda de vecinos (bucles, fuerza bruta, listas de celdas y árbol k-d)
+  parametros_orden    -> parámetros de orden psi_k
+  momentos_hu         -> momentos de Hu de un parche alrededor de cada partícula
+  matriz              -> matriz de características (una fila por frame, en CPU)
   distribucion_radial -> g(r) y comprobación del radio de corte
-  redes             -> redes perfectas para las pruebas
+  redes               -> redes perfectas para las pruebas
 """

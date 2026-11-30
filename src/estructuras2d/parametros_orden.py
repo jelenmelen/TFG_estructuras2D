@@ -18,12 +18,12 @@ son 3 columnas por orden en la matriz.
 
 import numpy as np
 
-ORDENES = (4, 5, 6, 12)     # parámetros de orden
+ORDENES = (4, 5, 6, 12)     # órdenes k de psi
 
 
 def psi_k(vecinos, k):
     """Devuelve psi_k(j) de cada partícula: array complejo de forma (N,)
-        Vecinos: resultado de cualquier búsqueda de vecinos.py"""
+        vecinos: resultado de cualquier búsqueda de vecinos.py"""
     dx = vecinos.desplazamientos[:, :, 0]
     dy = vecinos.desplazamientos[:, :, 1]
     theta = np.arctan2(dy, dx)                  # ángulo de cada enlace, (N, M)
@@ -38,12 +38,10 @@ def psi_k(vecinos, k):
     return psi
 
 
-
 def psi_global(psi):
     """Parámetro global del sistema: Psi_k = |media de psi_k(j)|
         Se ignoran las partículas sin vecinas (NaN)"""
     return float(np.abs(np.nanmean(psi)))
-
 
 
 def resumir(vecinos, ordenes=ORDENES):

@@ -21,6 +21,7 @@ MARGEN = 3              # la ventana llega hasta R + MARGEN * sigma
 PIXELES = 32            # P: la imagen es de P x P
 EPSILON = 1e-30         # evita log10(0)
 N_HU = 7
+TOLERANCIA_RADIO = 1e-5     # margen relativo: en el borde, el redondeo puede dar una distancia algo mayor que R
 
 
 def imagenes_parche(vecinos, d1, pixeles=PIXELES, xp=np):
@@ -33,8 +34,8 @@ def imagenes_parche(vecinos, d1, pixeles=PIXELES, xp=np):
     tipo = desplazamientos.dtype
     d1 = float(d1)
     radio = RADIO_PARCHE * d1
-    if bool(xp.any(vecinos.distancias >= radio)):
-        raise ValueError(f"Hay vecinas a {radio:.3f} o más: hay que buscarlas con radio RADIO_PARCHE * d1")
+    if bool(xp.any(vecinos.distancias > radio * (1 + TOLERANCIA_RADIO))):
+        raise ValueError(f"Hay vecinas a más de {radio:.3f}: hay que buscarlas con radio RADIO_PARCHE * d1")
     sigma = SIGMA * d1
     borde = radio + MARGEN * sigma
     lado = 2 * borde / pixeles
@@ -52,13 +53,11 @@ def imagenes_parche(vecinos, d1, pixeles=PIXELES, xp=np):
     return imagenes + xp.outer(g0, g0)
 
 
-
 def _potencias(c, xp):
     """Potencias 0, 1, 2 y 3 de las coordenadas: (N, P) -> (N, 4, P)"""
     c2 = c * c
     c3 = c2 * c
     return xp.stack((xp.ones_like(c), c, c2, c3), axis=1)
-
 
 
 def momentos_hu(imagenes, xp=np):
@@ -77,7 +76,8 @@ def momentos_hu(imagenes, xp=np):
     # momentos centrales: mu[:, q, p] = suma de x^p * y^q * imagen
     potencias_x = _potencias(c - xc[:, None], xp)
     potencias_y = _potencias(c - yc[:, None], xp)
-    mu = xp.matmul(xp.matmul(potencias_y, imagenes), potencias_x.transpose(0, 2, 1))
+    parcial = xp.matmul(potencias_y, imagenes)
+    mu = xp.matmul(parcial, potencias_x.transpose(0, 2, 1))
 
     # momentos normalizados: eta_pq = mu_pq / m00^(1 + (p + q) / 2)
     norma2 = m00**2
@@ -108,11 +108,9 @@ def momentos_hu(imagenes, xp=np):
     return xp.stack((h1, h2, h3, h4, h5, h6, h7), axis=1)
 
 
-
 def log_con_signo(h, xp=np):
     """-signo(h) * log10(|h| + epsilon): los valores abarcan muchos órdenes de magnitud"""
     return -xp.sign(h) * xp.log10(xp.abs(h) + EPSILON)
-
 
 
 def resumir_valores(valores, xp=np):
@@ -128,10 +126,10 @@ def resumir_valores(valores, xp=np):
     return fila
 
 
-
 def resumir_hu(vecinos, d1, pixeles=PIXELES, xp=np):
     """Resumen de una configuración: las 14 columnas de los momentos de Hu
         vecinos: las de la búsqueda con radio RADIO_PARCHE * d1 (ver imagenes_parche)"""
     imagenes = imagenes_parche(vecinos, d1, pixeles, xp)
-    valores = log_con_signo(momentos_hu(imagenes, xp), xp)
+    invariantes = momentos_hu(imagenes, xp)
+    valores = log_con_signo(invariantes, xp)
     return resumir_valores(valores, xp)

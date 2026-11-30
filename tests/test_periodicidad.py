@@ -3,7 +3,6 @@ import numpy as np
 from estructuras2d.periodicidad import envolver, imagen_minima
 
 
-
 def test_envolver_deja_todo_dentro_de_la_caja():
     caja = np.array([10.0, 5.0])     # caja de simulación: [0, 10) x [0, 5)
     pos = np.array([[-0.5, 6.0],        # se sale por la izquierda y por arriba
@@ -18,7 +17,6 @@ def test_envolver_deja_todo_dentro_de_la_caja():
                            [3.2, 4.0]])
 
 
-
 def test_imagen_minima_coincide_con_las_nueve_copias():
     """La imagen mínima debe dar la misma distancia que probar a mano la caja original
        y sus 8 copias vecinas y quedarse con la menor."""
@@ -31,7 +29,7 @@ def test_imagen_minima_coincide_con_las_nueve_copias():
     d = imagen_minima(b - a, caja)
     distancia_funcion = np.linalg.norm(d, axis=1)
 
-    # distancia a mano: probando la caja original y sus 8 copias vecinas y se queda con la menor
+    # distancia a mano: se prueban la caja original y sus 8 copias vecinas y se toma la menor
     distancia_a_mano = np.full(500, np.inf)     # empieza en infinito
     for sx in (-1, 0, 1):
         for sy in (-1, 0, 1):

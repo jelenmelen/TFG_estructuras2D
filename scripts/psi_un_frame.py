@@ -26,9 +26,9 @@ CARPETA_DATOS = RAIZ / "datos" / "HSSS_2D"
 SALIDA = RAIZ / "resultados" / "cpu" / "psi_un_frame.txt"
 
 
-
 def elegir_ficheros(infos):
-    """Un fichero por clase: el de menos presión (si hay empate: el de menor temperatura)"""
+    """Un fichero por clase: el de menos presión (si hay empate: el de menor temperatura)
+        Se saltan los ficheros de compresión (p12 -> p14)"""
     elegidos = {}
     for info in infos:
         if info.ruta.name.count("-l") > 1:      # fichero de compresión (p12 -> p14): se salta
@@ -37,7 +37,6 @@ def elegir_ficheros(infos):
         if actual is None or (info.presion, info.temperatura) < (actual.presion, actual.temperatura):
             elegidos[info.etiqueta] = info
     return elegidos
-
 
 
 def cronometrar(funcion, repeticiones=5):
@@ -51,7 +50,6 @@ def cronometrar(funcion, repeticiones=5):
     return mejor
 
 
-
 def fila_psi(nombre, vec):
     """Una línea de la tabla con la media de |psi_k| de cada parámetro de orden (4, 5, 6, 12)"""
     fila = po.resumir(vec)
@@ -61,9 +59,8 @@ def fila_psi(nombre, vec):
     return texto
 
 
-
 def main():
-    """Calcula las tablas y los tiempos y los guarda en resultados/"""
+    """Calcula las tablas y los tiempos y los guarda en resultados/cpu/"""
     infos = listar_ficheros(CARPETA_DATOS)
     elegidos = elegir_ficheros(infos)
     lineas = []
@@ -75,16 +72,17 @@ def main():
 
     for etiqueta in CLASES.values():        # FLUIDO, SQ, H, SIGMA, HEX
         info = elegidos[etiqueta]
-        c = leer_frames(info.ruta, frames=[-1])[0]
+        frames = leer_frames(info.ruta, frames=[-1])
+        c = frames[0]
         d1 = v.distancia_primera_vecina(c.posiciones, c.caja)
-        rc = 1.3 * d1
+        rc = v.FACTOR_RC * d1
         vec = v.radio_kdtree(c.posiciones, c.caja, rc)
 
         lineas.append(f"{etiqueta}  ({info.ruta.name}, N = {c.n_particulas}, d1 = {d1:.3f}, rc = {rc:.3f})")
         lineas.append(f"  vecinas por partícula: media {vec.n_vecinas.mean():.2f}, "
                       f"mín {vec.n_vecinas.min()}, máx {vec.n_vecinas.max()}")
         lineas.append(cabecera)
-        lineas.append(fila_psi("radio 1.3*d1", vec))
+        lineas.append(fila_psi(f"radio {v.FACTOR_RC}*d1", vec))
 
         # nj = vecinas por partícula. No es el orden k de psi
         # 4, 5 y 6 vecinas como en la primera capa de cada clase. Con 12 se cogería la segunda capa
@@ -94,11 +92,12 @@ def main():
         lineas.append("")
 
     # tiempos de la búsqueda con radio de corte (frame de SIGMA)
-    c = leer_frames(elegidos["SIGMA"].ruta, frames=[-1])[0]
+    frames = leer_frames(elegidos["SIGMA"].ruta, frames=[-1])
+    c = frames[0]
     pos = c.posiciones
     caja = c.caja
     rc = v.radio_relativo(pos, caja)
-    lineas.append(f"Tiempos de la búsqueda de vecinos (SIGMA, N = {c.n_particulas}, mejor de 5)")
+    lineas.append(f"Tiempos de la búsqueda de vecinos (SIGMA, N = {c.n_particulas}, mejor de 5; los bucles, 1 vez)")
 
     t = cronometrar(lambda: v.radio_bucles(pos, caja, rc), repeticiones=1)   # muy lento: solo 1 vez
     lineas.append(f"  {'bucles Python':<22} {t:10.1f} ms")
@@ -116,7 +115,6 @@ def main():
     SALIDA.parent.mkdir(parents=True, exist_ok=True)
     SALIDA.write_text(texto + "\n", encoding="utf-8")
     print(f"\nGuardado en {SALIDA}")
-
 
 
 if __name__ == "__main__":

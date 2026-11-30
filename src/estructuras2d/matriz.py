@@ -6,7 +6,7 @@ Una fila por frame:
     - 26 características: 12 de psi_k (media, desviación y global de 4 órdenes) y 14 de Hu (media y desviación de 7)
 
 Aquí se hacen las dos búsquedas de vecinas, cada una con su radio:
-    - vecinos_psi:    rc = 1.3 * d1
+    - vecinos_psi:    rc = FACTOR_RC * d1
     - vecinos_parche: R = RADIO_PARCHE * d1
 """
 
@@ -25,7 +25,7 @@ from . import parametros_orden as po
 from . import vecinos as v
 from .lectura import leer_frames
 
-FACTOR_RC = 1.3         # rc = FACTOR_RC * d1
+HILOS = 1       # hilos de la búsqueda de vecinas
 
 COLUMNAS_INFO = ("fichero", "frame", "etiqueta", "serie", "presion", "temperatura", "n_particulas")
 
@@ -43,7 +43,6 @@ def nombres_columnas():
     return nombres
 
 
-
 def calcular_fila(config):
     """Características de una configuración y tiempo de cada etapa (en segundos)
         Devuelve dos diccionarios: características y tiempos"""
@@ -52,13 +51,13 @@ def calcular_fila(config):
     tiempos = {}
 
     t0 = time.perf_counter()
-    d1 = v.distancia_primera_vecina(posiciones, caja)
+    d1 = v.distancia_primera_vecina(posiciones, caja, HILOS)
     t1 = time.perf_counter()
     tiempos["t_d1"] = t1 - t0
 
     # parámetros de orden
     t0 = time.perf_counter()
-    vecinos_psi = v.radio_kdtree(posiciones, caja, FACTOR_RC * d1)
+    vecinos_psi = v.radio_kdtree(posiciones, caja, v.FACTOR_RC * d1, hilos=HILOS)
     t1 = time.perf_counter()
     tiempos["t_vecinos_psi"] = t1 - t0
 
@@ -69,7 +68,7 @@ def calcular_fila(config):
 
     # momentos de Hu
     t0 = time.perf_counter()
-    vecinos_parche = v.radio_kdtree(posiciones, caja, mh.RADIO_PARCHE * d1)
+    vecinos_parche = v.radio_kdtree(posiciones, caja, mh.RADIO_PARCHE * d1, hilos=HILOS)
     t1 = time.perf_counter()
     tiempos["t_vecinos_parche"] = t1 - t0
 
@@ -92,7 +91,6 @@ def calcular_fila(config):
     return caracteristicas, tiempos
 
 
-
 def generar_matriz(infos):
     """Calcula las filas de todos los frames de una lista de ficheros (InfoFichero)
         Devuelve las filas, los tiempos por frame y el tiempo total de lectura (en segundos)"""
@@ -102,7 +100,8 @@ def generar_matriz(infos):
     for info in infos:
         t0 = time.perf_counter()
         frames = leer_frames(info.ruta)
-        t_lectura += time.perf_counter() - t0
+        t1 = time.perf_counter()
+        t_lectura += t1 - t0
 
         for n_frame, config in enumerate(frames):
             caracteristicas, tiempos_frame = calcular_fila(config)
@@ -124,14 +123,12 @@ def generar_matriz(infos):
     return filas, tiempos, t_lectura
 
 
-
 def guardar_csv(ruta, filas):
     """Guarda una lista de diccionarios como tabla (los números, sin redondear)"""
     with open(ruta, "w", newline="", encoding="utf-8") as f:
         escritor = csv.DictWriter(f, fieldnames=list(filas[0].keys()))
         escritor.writeheader()
         escritor.writerows(filas)
-
 
 
 def _modelo_cpu():
@@ -148,22 +145,22 @@ def _modelo_cpu():
     return modelo
 
 
-
 def guardar_parametros(ruta, n_filas, t_lectura):
     """Guarda en un JSON los parámetros del cálculo y el entorno, para poder repetirlo"""
     parametros = {
         "fecha": date.today().isoformat(),
         "n_filas": n_filas,
         "n_caracteristicas": len(nombres_columnas()),
-        "factor_rc": FACTOR_RC,
+        "factor_rc": v.FACTOR_RC,
         "ordenes_psi": list(po.ORDENES),
         "radio_parche_d1": mh.RADIO_PARCHE,
         "sigma_d1": mh.SIGMA,
         "margen_sigma": mh.MARGEN,
         "pixeles": mh.PIXELES,
         "epsilon": mh.EPSILON,
-        "tipo_dato": "float64",
-        "busqueda_vecinos": "radio_kdtree, 1 hilo",
+        "tipo_dato": np.dtype(v.TIPO).name,
+        "busqueda_vecinos": v.radio_kdtree.__name__,
+        "busqueda_hilos": HILOS,
         "t_lectura_total_s": t_lectura,
         "python": platform.python_version(),
         "numpy": np.__version__,

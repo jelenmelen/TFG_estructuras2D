@@ -43,32 +43,36 @@ def calcular_g_r(config):
     return r, g
 
 
-
 def suavizar(g):
     """Suaviza g(r) para que el ruido de cada intervalo no cambie los picos y el mínimo"""
     return gaussian_filter1d(g, SUAVIZADO)
 
 
-
 def primer_minimo(r, g):
     """Posición (en unidades de d1) y altura del mínimo entre el primer pico y el segundo
-        Si el mínimo es ancho (un hueco con g = 0), se devuelve la posición de su centro"""
+        Se usa g suavizada, también para la altura. La posición es la mediana de los puntos que están a
+        menos de TOLERANCIA del mínimo: en un hueco ancho (g = 0) es su centro
+        En HEX la segunda capa (hacia 1.8) queda fuera de SEGUNDO_PICO: el resultado es el centro de la parte del
+        hueco que llega hasta el final de esa zona"""
     g = suavizar(g)
-    i_pico1 = np.argmax(np.where(r < FIN_PRIMER_PICO, g, -1))
+    antes = r < FIN_PRIMER_PICO
+    g_antes = np.where(antes, g, -1)
+    i_pico1 = np.argmax(g_antes)
     zona = (r >= SEGUNDO_PICO[0]) & (r <= SEGUNDO_PICO[1])
-    i_pico2 = np.argmax(np.where(zona, g, -1))
+    g_zona = np.where(zona, g, -1)
+    i_pico2 = np.argmax(g_zona)
     tramo = g[i_pico1:i_pico2 + 1]
     altura = tramo.min()
-    cercanos = np.nonzero(tramo <= altura + TOLERANCIA)[0]
-    i = i_pico1 + int(np.median(cercanos))
+    cercanos, = np.nonzero(tramo <= altura + TOLERANCIA)
+    centro = int(np.median(cercanos))
+    i = i_pico1 + centro
     return float(r[i]), float(altura)
 
 
-
 def valor_en(r, g, x):
-    """g (suavizada) en el intervalo más cercano a x"""
-    return float(suavizar(g)[np.argmin(np.abs(r - x))])
-
+    """g (suavizada) en r = x, interpolando entre los dos intervalos vecinos"""
+    g = suavizar(g)
+    return float(np.interp(x, r, g))
 
 
 def porcentaje_esperadas(config, factores, esperadas):
@@ -83,14 +87,17 @@ def porcentaje_esperadas(config, factores, esperadas):
     return porcentajes
 
 
-
 def sobrantes_y_perdidas(n_vecinas, nj):
-    """% de vecinas que sobran y que faltan con nj vecinas fijas, respecto a las que hay dentro de rc
-        n_vecinas: vecinas de cada partícula con el radio de corte, (N,)"""
+    """Con nj vecinas fijas: % de las elegidas que están fuera de rc y % de las de dentro de rc que no se eligen
+        n_vecinas: vecinas de cada partícula con el radio de corte, (N,)
+        Cada porcentaje es respecto a su total: las nj * N elegidas y las que hay dentro de rc"""
     sobran = np.maximum(nj - n_vecinas, 0).sum()
     faltan = np.maximum(n_vecinas - nj, 0).sum()
-    return 100 * sobran / (nj * len(n_vecinas)), 100 * faltan / n_vecinas.sum()
-
+    elegidas = nj * len(n_vecinas)
+    dentro = n_vecinas.sum()
+    porcentaje_sobran = 100 * sobran / elegidas
+    porcentaje_faltan = 100 * faltan / dentro
+    return porcentaje_sobran, porcentaje_faltan
 
 
 def _claves(vecinos):
@@ -100,9 +107,9 @@ def _claves(vecinos):
     return i * n + vecinos.indices[i, columna]
 
 
-
 def porcentaje_cambian(antes, despues):
     """% de partículas que tienen alguna vecina distinta en las dos búsquedas"""
     n = len(antes.indices)
     distintas = np.setxor1d(_claves(antes), _claves(despues))       # parejas que están solo en una
-    return 100 * len(np.unique(distintas // n)) / n
+    particulas = np.unique(distintas // n)
+    return 100 * len(particulas) / n

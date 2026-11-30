@@ -143,6 +143,17 @@ def test_vecinas_fuera_del_parche_da_error():
         mh.imagenes_parche(vec, 1.0)
 
 
+def test_tolerancia_en_el_borde_del_parche():
+    # el redondeo puede dar una distancia un poco mayor que R: no es un error. Más lejos sí
+    vec, d1 = _parche(red_cuadrada(12))
+    radio = mh.RADIO_PARCHE * d1
+    vec.distancias[0, 0] = radio * (1 + 1e-6)
+    mh.imagenes_parche(vec, d1)
+    vec.distancias[0, 0] = radio * (1 + 1e-4)
+    with pytest.raises(ValueError):
+        mh.imagenes_parche(vec, d1)
+
+
 def test_resumir_hu_tiene_14_columnas():
     vec, d1 = _parche(agitar(red_hexagonal(12, 12), 0.08))
     fila = mh.resumir_hu(vec, d1)

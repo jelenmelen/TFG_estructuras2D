@@ -2,8 +2,8 @@
 REDES 2D PERFECTAS PARA LAS PRUEBAS
 
 Configuraciones de las que se sabe el resultado:
-- Red cuadrada perfecta:  cada partícula con 4 vecinas a distancia a ->|psi_4| = 1
-- Red hexagonal perfecta: cada partícula con 6 vecinas a distancia a ->|psi_6| = 1
+- Red cuadrada perfecta:  cada partícula con 4 vecinas a distancia a -> |psi_4| = 1
+- Red hexagonal perfecta: cada partícula con 6 vecinas a distancia a -> |psi_6| = 1
 Si el código no da eso, hay un error.
 Las cajas se eligen para que la red encaje exactamente con las condiciones periódicas.
 """
@@ -17,11 +17,11 @@ from .periodicidad import envolver
 def red_cuadrada(n, a=1.0):
     """n x n partículas separadas a. Caja (n*a, n*a)."""
     i, j = np.meshgrid(np.arange(n), np.arange(n), indexing="ij")       # índices de columna y fila de cada partícula
-    pos = np.column_stack([i.ravel(), j.ravel()]).astype(float) * a     # ravel() convierte la matriz en un vector, column_stack apila las columnas
+    indices = np.column_stack([i.ravel(), j.ravel()])       # ravel() convierte la matriz en un vector, column_stack apila las columnas
+    pos = indices.astype(float) * a
     caja = np.array([n * a, n * a])
 
     return Configuracion(envolver(pos, caja), caja)
-
 
 
 def red_hexagonal(nx, ny, a=1.0):
@@ -40,7 +40,6 @@ def red_hexagonal(nx, ny, a=1.0):
     caja = np.array([nx * a, ny * altura_fila])
 
     return Configuracion(envolver(pos, caja), caja)
-
 
 
 def agitar(config, sigma, semilla=0):

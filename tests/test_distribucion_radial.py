@@ -51,6 +51,13 @@ def test_primer_minimo_esta_entre_las_dos_capas():
     assert altura < dr.HUECO
 
 
+def test_valor_en_interpola():
+    # en una recta, el valor en 1.3 (entre los centros 1.295 y 1.305) es el de la recta
+    r = np.arange(0.005, 3.0, 0.01)
+    g = 2 * r + 1
+    assert dr.valor_en(r, g, 1.3) == pytest.approx(3.6, abs=1e-6)
+
+
 def test_porcentaje_esperadas():
     # en la cuadrada perfecta: con 1.3 entran las 4 vecinas, y con 1.5 también las de la diagonal
     porcentajes = dr.porcentaje_esperadas(red_cuadrada(12), [1.3, 1.5], 4)

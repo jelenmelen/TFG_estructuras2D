@@ -40,7 +40,8 @@ en lugar de un número fijo de vecinas.
 
 **Comprobación con g(r)** (30/11/2026; todos los frames, scripts/g_r.py):
 - En las clases ordenadas 1,3 cae en el hueco entre la primera y la segunda capa: g(1,3) media
-  de 0,010 en SQ, 0,016 en H, 0,008 en SIGMA y 0,000 en HEX.
+  de 0,013 en SQ, 0,017 en H, 0,009 en SIGMA y 0,000 en HEX (interpolando entre los dos intervalos
+  vecinos, porque 1,3 cae justo en el borde entre ellos).
 - % de partículas con las vecinas esperadas (SQ 4, H y SIGMA 5, HEX 6), media de los frames:
 
   | Factor | SQ | H | SIGMA | HEX |
@@ -59,8 +60,13 @@ en lugar de un número fijo de vecinas.
 - Los umbrales con los que se informa (g(1,3) ≤ 0,05 y como mucho un punto menos que el mejor
   factor) se fijaron después de ver los datos. Usar la etiqueta para saber las vecinas esperadas
   es validación estructural, no acierto del clasificador.
+- Parámetros de g(r) (distribucion_radial.py): distancias hasta 3 · d1, intervalos de 0,01 · d1 y
+  filtro gaussiano de 1,5 intervalos. El primer mínimo se busca entre el primer pico (antes de
+  1,25 · d1) y el segundo (entre 1,35 y 1,65 · d1). Su posición es la mediana de los puntos a menos
+  de 0,005 del mínimo. Se considera hueco limpio si g ≤ 0,02.
 
-**Comparación con nj fijas** (media de los frames; ruido de 0,02 · d1 por coordenada, semilla 0):
+**Comparación con nj fijas** (media de los frames; ruido de 0,02 · d1 por coordenada, semilla 0;
+al mover las partículas, rc se recalcula con el nuevo d1):
 - Con el nj correcto de cada clase (4, 5 y 6) los resultados son casi los del radio. Con otro nj
   se cuela o falta una parte de la segunda capa y, al mover las partículas un poco, cambian de
   vecinas entre el 18 y el 66 % de ellas. Con el radio cambian menos del 0,3 % (clases ordenadas).
@@ -151,10 +157,16 @@ eso su desviación es grande.
   (xp = numpy o cupy).
 - Todos los módulos van en src/estructuras2d/, sin subcarpetas. Lo que solo existe en GPU va
   en ficheros con el prefijo gpu_ (solo esos importan cupy).
-- Las salidas van en resultados/cpu y resultados/gpu. Las de GPU empiezan por gpu_ (por ejemplo
+- Las salidas que dependen de la versión van en resultados/cpu y resultados/gpu. Las que no (el
+  inventario y la figura de las redes) van en resultados/, y las de análisis (g_r.py, ver_matriz.py)
+  en resultados/analisis/. Las de GPU empiezan por gpu_ (por ejemplo
   gpu_matriz.csv y gpu_matriz_tiempos.csv), igual que los módulos. Las de CPU se quedan como están.
 
-**Justificación.** Así la comparación de tiempos es entre el mismo algoritmo. Lo valoró el
+**Justificación.** Así la comparación de tiempos es entre el mismo algoritmo en psi y Hu. La
+búsqueda de vecinas es distinta en cada versión y se compara con las cuatro líneas base (bucles,
+fuerza bruta, listas de celdas y cKDTree) en el banco de pruebas. La matriz en CPU usa cKDTree con
+1 hilo, así que t_d1, t_vecinos_psi y t_vecinos_parche no son del mismo algoritmo que en GPU.
+Lo valoró el
 cotutor en la carta del 10/11/2026 (apartado 1, "Valoración general": "mismo código
 NumPy/CuPy para CPU y GPU") y en la del 12/11/2026 (apartado 2.1: "la función recibe el
 módulo, numpy o cupy, como parámetro" y "garantiza una comparación equitativa").
@@ -162,6 +174,8 @@ módulo, numpy o cupy, como parámetro" y "garantiza una comparación equitativa
 **Pendiente para la GPU:**
 - Adaptar periodicidad y parametros_orden a xp cuando empiece la GPU. De momento solo
   momentos_hu lo está.
+- imagenes_parche admite distancias hasta un 1e-5 relativo por encima de R: en el borde, el
+  redondeo puede dar una distancia algo mayor, sobre todo en float32.
 - Las imágenes de los parches ocupan unos 16 GB con 2·10⁶ partículas (P = 32, float64):
   habrá que trabajar por lotes.
 
@@ -190,11 +204,27 @@ correctas (está en su docstring).
 ## 6. Equipo de las medidas en CPU (30/11/2026)
 
 Las medidas locales se hacen en un portátil con un i7-1255U: 10 núcleos físicos (2 P + 8 E) y
-12 hilos. Desde WSL se ven 6 núcleos, así que en matriz_parametros.json solo se guardan el
-modelo de CPU y los hilos lógicos.
+12 hilos. Desde WSL se ven 6 núcleos, así que de la CPU solo se guardan en
+matriz_parametros.json el modelo y los hilos lógicos. También se guardan las variables
+OMP_NUM_THREADS y OPENBLAS_NUM_THREADS.
+
+
+## 7. Columnas de la matriz (30/11/2026)
+
+Una fila por frame (1133) y 33 columnas:
+- 7 de información, que no entran al clasificador: fichero, frame, etiqueta, serie, presion,
+  temperatura y n_particulas.
+- 12 de psi: media y desviación de |psi_k| y psi_k global (módulo de la media) para k = 4, 5, 6 y 12.
+- 14 de Hu: media y desviación de los 7 invariantes, tras el logaritmo con signo.
+
+N, la densidad, la caja y d1 no se usan como características, porque serían un atajo para el
+clasificador.
 
 
 ## Pendiente para el final de la parte de CPU
 
 - scripts/ver_matriz.py: figuras de la matriz para la memoria (dispersión por clase y separación
   de cada característica). Salidas en resultados/analisis/, como las de g_r.py.
+- Scripts que generen las tablas de las decisiones 1 (vecinas por clase en el último frame), 2 (errores
+  al girar) y 3 (float32, float64 y longdouble), que salieron de prototipos. Por ejemplo
+  scripts/validar_hu.py. Así la memoria es reproducible.
