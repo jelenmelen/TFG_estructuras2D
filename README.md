@@ -33,7 +33,8 @@ python scripts/dibujar_redes.py      # figura de las redes de prueba
 python scripts/psi_un_frame.py       # psi_k por clase y tiempos de la búsqueda de vecinas
 ```
 
-Las salidas se guardan en `resultados/`.
+Las salidas se guardan en `resultados/`. Lo que depende de la versión va en
+`resultados/cpu/` (y más adelante en `resultados/gpu/`).
 
 ## Estructura
 

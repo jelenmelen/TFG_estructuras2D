@@ -41,3 +41,45 @@ en lugar de un número fijo de vecinas.
 
 **Pendiente:** comprobar 1,3 con g(r) por estructura y temperatura, y decidir si
 las partículas con menos de 2 o 3 vecinas se excluyen del promedio.
+
+## 2. Imagen del parche para los momentos de Hu (30/11/2026)
+
+**Decisión.** Para cada partícula se toma el parche de radio R = 2,5 · d1 y se dibuja
+como una imagen de P x P píxeles (P = 32), colocando una gaussiana de anchura
+σg = 0,35 · d1 en la posición de cada partícula del parche (carta del cotutor del
+10/11/2026, apartado 3.3). La imagen cubre la ventana [-(R + 3σg), R + 3σg] en cada eje.
+El parche sigue siendo de radio R: solo se amplía la imagen. La partícula central
+también se dibuja en su parche (está a distancia 0, menor que R).
+
+**Justificación:**
+- Con un histograma cada partícula cuenta en un solo píxel, y un movimiento pequeño
+  puede cambiarla de píxel. Con la gaussiana la imagen cambia de forma suave.
+- Con la ventana [-R, R] de la carta, las gaussianas cercanas a R quedan cortadas en
+  los lados del cuadrado pero no en las esquinas, y phi_2 a phi_7 dejan de ser
+  invariantes a rotación. No mejora al aumentar P a 64.
+
+  Error relativo mediano por partícula al girar el parche 0,4 rad (P = 32, último frame
+  de H-p8-T0.1):
+
+  | Imagen | phi_1 | phi_2 | phi_3 | phi_4 | phi_5 a phi_7 |
+  |---|---|---|---|---|---|
+  | [-R, R] | 0,6 % | 49 % | 33 % | 133 % | 228-347 % |
+  | [-R, R] recortada en disco | 0,005 % | 4,4 % | 1,4 % | 1,3 % | 3-5 % |
+  | [-(R + 3σg), R + 3σg] | 0,005 % | 0,07 % | 0,1 % | 0,7 % | 1-2 % |
+
+  En las cinco clases, el peor valor con la ventana ampliada es 2,2 % (phi_7 en SIGMA).
+
+**Limitaciones:**
+- La ventana es distinta de la de la carta: hay que comunicarlo al cotutor.
+- R, P y σg son valores de partida: falta explorar R = 1,5; 2,5; 3,5 (por d1) y
+  P = 16, 32, 64.
+- La Memoria de Seguimiento (v9) describe un histograma 2D suavizado: hay que
+  actualizar ese apartado en la memoria final.
+
+**Para la memoria.** En SQ, HEX, H y el fluido el signo de phi_5 y phi_7 cambia de una
+partícula a otra (cerca de la mitad son positivos), por el ruido térmico. Con el
+logaritmo con signo la media sale cercana a 0 y la desviación es de unos 10-15: la
+desviación refleja sobre todo el orden de magnitud de phi. Son valores pequeños, pero
+por encima del redondeo de float64.
+
+**Pendiente:** valor de ε en el logaritmo.

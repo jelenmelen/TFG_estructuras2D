@@ -13,3 +13,6 @@ __pycache__/
 # configuración de Claude Code
 CLAUDE.md
 .claude/
+
+# cartas y documentos en PDF
+*.pdf

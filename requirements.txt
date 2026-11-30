@@ -3,5 +3,6 @@ numpy
 scipy
 netCDF4
 scikit-learn
+scikit-image   # solo para los tests de Hu
 matplotlib
 pytest

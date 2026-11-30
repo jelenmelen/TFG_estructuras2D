@@ -8,7 +8,7 @@ Se calcula:
     3. el tiempo de cada método de búsqueda de vecinos en ese frame
 
 USO (desde la carpeta raíz):    python scripts/psi_un_frame.py
-La tabla se guardará en:        resultados/psi_un_frame.txt
+La tabla se guardará en:        resultados/cpu/psi_un_frame.txt
 """
 
 import time
@@ -23,7 +23,7 @@ from estructuras2d.lectura import CLASES, leer_frames, listar_ficheros
 
 RAIZ = Path(__file__).resolve().parents[1]
 CARPETA_DATOS = RAIZ / "datos" / "HSSS_2D"
-SALIDA = RAIZ / "resultados" / "psi_un_frame.txt"
+SALIDA = RAIZ / "resultados" / "cpu" / "psi_un_frame.txt"
 
 
 
@@ -113,7 +113,7 @@ def main():
 
     texto = "\n".join(lineas)
     print(texto)
-    SALIDA.parent.mkdir(exist_ok=True)
+    SALIDA.parent.mkdir(parents=True, exist_ok=True)
     SALIDA.write_text(texto + "\n", encoding="utf-8")
     print(f"\nGuardado en {SALIDA}")
 
