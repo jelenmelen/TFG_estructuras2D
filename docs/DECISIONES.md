@@ -124,7 +124,8 @@ eso su desviación es grande.
   (xp = numpy o cupy).
 - Todos los módulos van en src/estructuras2d/, sin subcarpetas. Lo que solo existe en GPU va
   en ficheros con el prefijo gpu_ (solo esos importan cupy).
-- Las salidas van en resultados/cpu y resultados/gpu.
+- Las salidas van en resultados/cpu y resultados/gpu. Las de GPU empiezan por gpu_ (por ejemplo
+  gpu_matriz.csv y gpu_matriz_tiempos.csv), igual que los módulos. Las de CPU se quedan como están.
 
 **Justificación.** Así la comparación de tiempos es entre el mismo algoritmo. Lo valoró el
 cotutor en la carta del 10/11/2026 (apartado 1, "Valoración general": "mismo código
@@ -164,3 +165,9 @@ correctas (está en su docstring).
 Las medidas locales se hacen en un portátil con un i7-1255U: 10 núcleos físicos (2 P + 8 E) y
 12 hilos. Desde WSL se ven 6 núcleos, así que en matriz_parametros.json solo se guardan el
 modelo de CPU y los hilos lógicos.
+
+
+## Pendiente para el final de la parte de CPU
+
+- scripts/ver_matriz.py: figuras de la matriz para la memoria (dispersión por clase y separación
+  de cada característica).
