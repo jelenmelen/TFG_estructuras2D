@@ -115,17 +115,23 @@ def log_con_signo(h, xp=np):
 
 
 
-def resumir_hu(vecinos, d1, pixeles=PIXELES, xp=np):
-    """Resumen de una configuración: media y desviación típica de los 7 valores, después del logaritmo
-        vecinos: las de la búsqueda con radio RADIO_PARCHE * d1 (ver imagenes_parche)
+def resumir_valores(valores, xp=np):
+    """Media y desviación típica de los 7 valores (N, 7) de una configuración, ya con el logaritmo
         Devuelve un diccionario con el nombre de cada columna: {"hu1_media": ..., "hu1_std": ..., ...}"""
-    imagenes = imagenes_parche(vecinos, d1, pixeles, xp)
-    valores = log_con_signo(momentos_hu(imagenes, xp), xp)
-    medias = valores.mean(axis=0)
-    desviaciones = valores.std(axis=0)
+    medias = xp.mean(valores, axis=0)
+    desviaciones = xp.std(valores, axis=0)
 
     fila = {}
     for i in range(N_HU):
         fila[f"hu{i + 1}_media"] = float(medias[i])
         fila[f"hu{i + 1}_std"] = float(desviaciones[i])
     return fila
+
+
+
+def resumir_hu(vecinos, d1, pixeles=PIXELES, xp=np):
+    """Resumen de una configuración: las 14 columnas de los momentos de Hu
+        vecinos: las de la búsqueda con radio RADIO_PARCHE * d1 (ver imagenes_parche)"""
+    imagenes = imagenes_parche(vecinos, d1, pixeles, xp)
+    valores = log_con_signo(momentos_hu(imagenes, xp), xp)
+    return resumir_valores(valores, xp)

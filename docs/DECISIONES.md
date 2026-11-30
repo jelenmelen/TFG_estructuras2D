@@ -157,3 +157,10 @@ búsquedas quedan en un único punto, que se comprueba con un test.
 
 **Limitación.** Si se llama a imagenes_parche fuera de matriz.py, hay que pasarle las vecinas
 correctas (está en su docstring).
+
+
+## 6. Equipo de las medidas en CPU (30/11/2026)
+
+Las medidas locales se hacen en un portátil con un i7-1255U: 10 núcleos físicos (2 P + 8 E) y
+12 hilos. Desde WSL se ven 6 núcleos, así que en matriz_parametros.json solo se guardan el
+modelo de CPU y los hilos lógicos.

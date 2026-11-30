@@ -1,0 +1,99 @@
+import csv
+
+import numpy as np
+import pytest
+
+from estructuras2d import matriz as mt
+from estructuras2d import momentos_hu as mh
+from estructuras2d import parametros_orden as po
+from estructuras2d import vecinos as v
+from estructuras2d.lectura import info_fichero, leer_frames
+
+
+def _frame_h(carpeta_datos):
+    """Un frame fijo: el último de H-p8-T0.1"""
+    ruta = next(carpeta_datos.rglob("movie-l1.40-H-p8-T0.1.nc"))
+    return leer_frames(ruta, frames=[-1])[0]
+
+
+# ---------------------------------------------------------------------------------------
+#   CADA DESCRIPTOR CON SUS VECINAS
+# ---------------------------------------------------------------------------------------
+def test_la_fila_coincide_con_psi_y_hu_por_separado(carpeta_datos):
+    c = _frame_h(carpeta_datos)
+    caracteristicas, _ = mt.calcular_fila(c)
+
+    rc = v.radio_relativo(c.posiciones, c.caja)
+    esperado = po.resumir(v.radio_kdtree(c.posiciones, c.caja, rc))
+    d1 = v.distancia_primera_vecina(c.posiciones, c.caja)
+    vecinos_parche = v.radio_kdtree(c.posiciones, c.caja, 2.5 * d1)
+    esperado.update(mh.resumir_hu(vecinos_parche, d1))
+
+    assert set(caracteristicas) == set(esperado)
+    for nombre in esperado:
+        assert caracteristicas[nombre] == pytest.approx(esperado[nombre], rel=1e-12)
+
+
+def test_con_las_vecinas_de_psi_hu_no_coincide(carpeta_datos):
+    # control del anterior: si Hu usara las vecinas de psi, el test lo notaría
+    c = _frame_h(carpeta_datos)
+    caracteristicas, _ = mt.calcular_fila(c)
+    d1 = v.distancia_primera_vecina(c.posiciones, c.caja)
+    vecinos_psi = v.radio_kdtree(c.posiciones, c.caja, mt.FACTOR_RC * d1)
+    equivocado = mh.resumir_hu(vecinos_psi, d1)
+    assert abs(equivocado["hu1_media"] - caracteristicas["hu1_media"]) > 0.01
+
+
+# ---------------------------------------------------------------------------------------
+#   COLUMNAS Y FILAS
+# ---------------------------------------------------------------------------------------
+def test_las_26_columnas(carpeta_datos):
+    nombres = mt.nombres_columnas()
+    assert len(nombres) == 26
+    assert len(set(nombres)) == 26
+    # N, densidad, caja o d1 serían un atajo para el clasificador: solo hay psi y Hu
+    for nombre in nombres:
+        assert nombre.startswith("psi") or nombre.startswith("hu")
+
+    caracteristicas, _ = mt.calcular_fila(_frame_h(carpeta_datos))
+    assert list(caracteristicas) == nombres         # en el mismo orden
+
+
+def test_generar_matriz_de_un_fichero_comprimido(carpeta_datos):
+    ruta = next(carpeta_datos.rglob("movie-l1.40-H-p12-l1.40-H-p14-T0.1.nc"))
+    filas, tiempos, t_lectura = mt.generar_matriz([info_fichero(ruta)])
+
+    assert len(filas) == 11
+    assert len(tiempos) == 11
+    assert t_lectura > 0
+    for n_frame in range(11):
+        fila = filas[n_frame]
+        assert list(fila) == list(mt.COLUMNAS_INFO) + mt.nombres_columnas()
+        assert fila["frame"] == n_frame
+        assert fila["etiqueta"] == "H"
+        assert fila["serie"] == "H-p12"             # la serie de la que parte
+        assert fila["presion"] == 14.0              # la presión final
+        assert fila["n_particulas"] == 2112
+        assert tiempos[n_frame]["fichero"] == fila["fichero"]
+        assert tiempos[n_frame]["frame"] == n_frame
+        for nombre in mt.nombres_columnas():
+            assert np.isfinite(fila[nombre])
+
+
+def test_guardar_y_leer_el_csv(tmp_path):
+    # los números se guardan sin redondear: al leerlos salen exactamente los mismos
+    filas = [
+        {"fichero": "a.nc", "frame": 0, "psi4_media": 1 / 3, "hu5_std": 1.2345678901234567e-15},
+        {"fichero": "b.nc", "frame": 1, "psi4_media": 0.1 + 0.2, "hu5_std": -14.5},
+    ]
+    ruta = tmp_path / "tabla.csv"
+    mt.guardar_csv(ruta, filas)
+    with open(ruta, newline="", encoding="utf-8") as f:
+        leidas = list(csv.DictReader(f))
+
+    assert len(leidas) == 2
+    for i in range(2):
+        assert leidas[i]["fichero"] == filas[i]["fichero"]
+        assert int(leidas[i]["frame"]) == filas[i]["frame"]
+        assert float(leidas[i]["psi4_media"]) == filas[i]["psi4_media"]
+        assert float(leidas[i]["hu5_std"]) == filas[i]["hu5_std"]

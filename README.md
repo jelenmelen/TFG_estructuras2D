@@ -31,6 +31,7 @@ pytest                               # pruebas (las que usan los datos se saltan
 python scripts/explorar_dataset.py   # inventario del conjunto de datos
 python scripts/dibujar_redes.py      # figura de las redes de prueba
 python scripts/psi_un_frame.py       # psi_k por clase y tiempos de la búsqueda de vecinas
+python scripts/generar_matriz.py     # matriz de características (unos 2 minutos)
 ```
 
 Las salidas se guardan en `resultados/`. Lo que depende de la versión va en
@@ -46,6 +47,7 @@ Las salidas se guardan en `resultados/`. Lo que depende de la versión va en
 │   ├── vecinos.py            búsqueda de vecinas (por radio y por número fijo)
 │   ├── parametros_orden.py   parámetros de orden psi_k y su resumen
 │   ├── momentos_hu.py        momentos de Hu de un parche por partícula (compartido CPU/GPU, xp)
+│   ├── matriz.py             matriz de características: una fila por frame
 │   └── redes.py              redes perfectas para las pruebas
 ├── tests/
 │   ├── conftest.py           dónde están los datos
@@ -53,11 +55,13 @@ Las salidas se guardan en `resultados/`. Lo que depende de la versión va en
 │   ├── test_periodicidad.py  condiciones periódicas
 │   ├── test_vecinos.py       búsqueda de vecinas
 │   ├── test_parametros_orden.py  psi_k y valores de referencia
-│   └── test_momentos_hu.py   momentos de Hu
+│   ├── test_momentos_hu.py   momentos de Hu
+│   └── test_matriz.py        matriz de características
 ├── scripts/
 │   ├── explorar_dataset.py   inventario del conjunto de datos
 │   ├── dibujar_redes.py      figura de las redes de prueba
-│   └── psi_un_frame.py       psi_k por clase y tiempos de la búsqueda de vecinas
+│   ├── psi_un_frame.py       psi_k por clase y tiempos de la búsqueda de vecinas
+│   └── generar_matriz.py     matriz de características, tiempos y parámetros
 ├── docs/
 │   └── DECISIONES.md         decisiones de diseño y su justificación
 ├── datos/                    ficheros .nc (no se suben al repositorio)
@@ -74,6 +78,6 @@ Las salidas se guardan en `resultados/`. Lo que depende de la versión va en
 - [x] Búsqueda de vecinas en CPU (bucles, fuerza bruta, listas de celdas y árbol k-d)
 - [x] Parámetros de orden en CPU
 - [x] Momentos de Hu en CPU
-- [ ] Matriz de características
+- [x] Matriz de características en CPU
 - [ ] Integración con scikit-learn
 - [ ] Versión en GPU
