@@ -154,6 +154,36 @@ def test_tolerancia_en_el_borde_del_parche():
         mh.imagenes_parche(vec, d1)
 
 
+def test_la_comprobacion_se_puede_desactivar():
+    c = red_cuadrada(12)
+    vec = v.radio_kdtree(c.posiciones, c.caja, 4.0)
+    imagenes = mh.imagenes_parche(vec, 1.0, comprobar=False)
+    assert imagenes.shape == (144, mh.PIXELES, mh.PIXELES)
+
+
+def test_solo_usa_xp(monkeypatch):
+    # sin np en el módulo ni en los valores por defecto: si una función no usa o no pasa xp, falla
+    vec, d1 = _parche(agitar(red_cuadrada(10), 0.08))
+    esperado = mh.resumir_hu(vec, d1)
+    monkeypatch.setattr(mh, "np", None)
+    for funcion in (mh.imagenes_parche, mh.momentos_hu, mh.log_con_signo, mh.resumir_valores, mh.resumir_hu):
+        monkeypatch.setattr(funcion, "__defaults__", funcion.__defaults__[:-1] + (None,))     # xp es el último
+    assert mh.resumir_hu(vec, d1, xp=np) == esperado
+
+
+def test_parametros_opcionales():
+    c = agitar(red_cuadrada(12), 0.08)
+    d1 = v.distancia_primera_vecina(c.posiciones, c.caja)
+    vec = v.radio_kdtree(c.posiciones, c.caja, 1.5 * d1)
+    imagenes = mh.imagenes_parche(vec, d1, radio_parche=1.5, sigma=0.3, margen=2, pixeles=16)
+    assert imagenes.shape == (144, 16, 16)
+
+    # con los valores por defecto escritos a mano sale lo mismo
+    vec, d1 = _parche(c)
+    a_mano = mh.resumir_hu(vec, d1, radio_parche=2.5, sigma=0.35, margen=3, pixeles=32)
+    assert a_mano == mh.resumir_hu(vec, d1)
+
+
 def test_resumir_hu_tiene_14_columnas():
     vec, d1 = _parche(agitar(red_hexagonal(12, 12), 0.08))
     fila = mh.resumir_hu(vec, d1)

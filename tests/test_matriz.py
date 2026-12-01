@@ -55,6 +55,55 @@ def test_cada_busqueda_usa_su_radio(carpeta_datos):
     np.testing.assert_array_equal(vecinos_parche.indices, esperado_parche.indices)
 
 
+def test_un_solo_arbol_por_frame(carpeta_datos, monkeypatch):
+    c = _frame_h(carpeta_datos)
+    esperado, _ = mt.calcular_fila(c)
+    construidos = []
+    original = v.crear_arbol
+
+    def contar(posiciones, caja):
+        construidos.append(1)
+        return original(posiciones, caja)
+
+    monkeypatch.setattr(v, "crear_arbol", contar)
+    fila, tiempos = mt.calcular_fila(c)
+    assert len(construidos) == 1
+    assert fila == esperado
+    assert "t_arbol" in tiempos
+
+
+def test_con_arbol_o_sin_el_salen_las_mismas_vecinas(carpeta_datos):
+    c = _frame_h(carpeta_datos)
+    arbol = v.crear_arbol(c.posiciones, c.caja)
+    d1 = v.distancia_primera_vecina(c.posiciones, c.caja, arbol=arbol)
+    assert d1 == v.distancia_primera_vecina(c.posiciones, c.caja)
+    con_arbol = mt.buscar_vecinos_parche(c, d1, arbol=arbol)
+    sin_arbol = mt.buscar_vecinos_parche(c, d1)
+    np.testing.assert_array_equal(con_arbol.indices, sin_arbol.indices)
+    np.testing.assert_array_equal(con_arbol.desplazamientos, sin_arbol.desplazamientos)
+
+
+def test_calcular_fila_con_otros_parametros(carpeta_datos):
+    c = _frame_h(carpeta_datos)
+    d1 = v.distancia_primera_vecina(c.posiciones, c.caja)
+    fila, _ = mt.calcular_fila(c, factor_rc=1.2, radio_parche=1.5, sigma=0.3, margen=2, pixeles=16)
+    esperado = po.resumir(v.radio_kdtree(c.posiciones, c.caja, 1.2 * d1))
+    vecinos_parche = v.radio_kdtree(c.posiciones, c.caja, 1.5 * d1)
+    esperado.update(mh.resumir_hu(vecinos_parche, d1, radio_parche=1.5, sigma=0.3, margen=2, pixeles=16))
+    for nombre in esperado:
+        assert fila[nombre] == pytest.approx(esperado[nombre], rel=1e-12)
+
+
+@pytest.mark.parametrize("buscar", [v.radio_fuerza_bruta, v.radio_celdas])
+def test_otro_metodo_de_busqueda_da_lo_mismo(carpeta_datos, buscar):
+    # solo cambia el orden de las vecinas, y con él el redondeo de las sumas
+    c = _frame_h(carpeta_datos)
+    esperado, _ = mt.calcular_fila(c)
+    fila, _ = mt.calcular_fila(c, buscar=buscar)
+    for nombre in esperado:
+        assert fila[nombre] == pytest.approx(esperado[nombre], rel=1e-6, abs=1e-9)
+
+
 # ---------------------------------------------------------------------------------------
 #   COLUMNAS Y FILAS
 # ---------------------------------------------------------------------------------------

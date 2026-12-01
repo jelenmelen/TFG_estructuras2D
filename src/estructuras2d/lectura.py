@@ -6,6 +6,8 @@ de las mismas partículas a una presión y una temperatura fijas.
 El nombre del fichero indica la estructura, la presión y la temperatura:
     movie-l1.40-H-p12-T0.1.nc               estructura H, p = 12, T = 0.1
     movie-l1.40-H-p12-l1.40-H-p14-T0.1.nc   estructura H, p = 12 se comprime a p = 14, T = 0.1
+
+Se ejecuta en: CPU.
 """
 
 import re

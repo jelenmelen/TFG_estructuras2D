@@ -19,6 +19,8 @@ Formas de buscar vecinas, de más sencilla a más elaborada:
 Todas devuelven un objeto Vecinos con varias tablas de N filas y M columnas (índices, desplazamientos, distancias y máscara).
 En la de índices, la fila i guarda los nºs de vecinas de la partícula i. Como cada partícula puede tener un número distinto de vecinas, M es el máximo, y en las filas con menos vecinas los huecos
 se rellenan con -1 (no corresponden a ninguna partícula). La máscara indica qué huecos tienen una vecina (True) y cuáles no (False)
+
+Se ejecuta en: CPU.
 """
 
 
@@ -195,13 +197,19 @@ def radio_celdas(posiciones, caja, rc):
     return _desde_parejas(i, j, posiciones, caja)
 
 
-def radio_kdtree(posiciones, caja, rc, hilos=1):
+def crear_arbol(posiciones, caja):
+    """Árbol k-d de las posiciones, para usar el mismo en varias búsquedas
+        boxsize hace que la caja sea periódica"""
+    return cKDTree(posiciones, boxsize=caja)
+
+
+def radio_kdtree(posiciones, caja, rc, hilos=1, arbol=None):
     """Vecinas a menos de rc con cKDTree
-        boxsize hace que la caja sea periódica
         hilos=-1 usa todos los núcleos de la CPU
-        """
+        arbol: el de crear_arbol con las mismas posiciones; si no se da, se construye"""
     n = len(posiciones)
-    arbol = cKDTree(posiciones, boxsize=caja)
+    if arbol is None:
+        arbol = crear_arbol(posiciones, caja)
     margen = rc * (1 + 1e-9)                                           # cKDTree incluye r = rc: se busca con un poco más
                                                                        # y después se filtra con r < rc, como en los otros métodos
     listas = arbol.query_ball_point(posiciones, margen, workers=hilos) # una lista de vecinas por partícula
@@ -237,11 +245,12 @@ def fijas_fuerza_bruta(posiciones, caja, nj, bloque=512):
     return _desde_parejas(i, j.ravel(), posiciones, caja)
 
 
-def fijas_kdtree(posiciones, caja, nj, hilos=1):
-    """Las nj vecinas más cercanas con cKDTree"""
+def fijas_kdtree(posiciones, caja, nj, hilos=1, arbol=None):
+    """Las nj vecinas más cercanas con cKDTree (arbol, como en radio_kdtree)"""
     n = len(posiciones)
     _comprobar_nj(n, nj)
-    arbol = cKDTree(posiciones, boxsize=caja)
+    if arbol is None:
+        arbol = crear_arbol(posiciones, caja)
     _, j = arbol.query(posiciones, k=nj + 1, workers=hilos)     # solo se usan los índices j
                                                                 # nj+1 porque entre ellas está ella misma
     propia = j == np.arange(n)[:, None]                         # True donde aparece la propia partícula
@@ -256,9 +265,9 @@ def fijas_kdtree(posiciones, caja, nj, hilos=1):
 #   CÁLCULO DE rc = 1.3 * d1 (no es otro criterio: da el valor de rc)
 # ---------------------------------------------------------------------------------
 # distancia_primera_vecina, radio_relativo
-def distancia_primera_vecina(posiciones, caja, hilos=1):
-    """d1: distancia media a la vecina más próxima en el frame"""
-    vecinos = fijas_kdtree(posiciones, caja, 1, hilos)
+def distancia_primera_vecina(posiciones, caja, hilos=1, arbol=None):
+    """d1: distancia media a la vecina más próxima en el frame (arbol, como en radio_kdtree)"""
+    vecinos = fijas_kdtree(posiciones, caja, 1, hilos, arbol)
     return float(vecinos.distancias.mean())
 
 

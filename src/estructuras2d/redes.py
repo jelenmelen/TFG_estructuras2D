@@ -6,6 +6,8 @@ Configuraciones de las que se sabe el resultado:
 - Red hexagonal perfecta: cada partícula con 6 vecinas a distancia a -> |psi_6| = 1
 Si el código no da eso, hay un error.
 Las cajas se eligen para que la red encaje exactamente con las condiciones periódicas.
+
+Se ejecuta en: CPU.
 """
 
 import numpy as np

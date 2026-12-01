@@ -104,6 +104,17 @@ def test_resumir_sin_ninguna_vecina_da_nan():
         assert np.isnan(fila[nombre])
 
 
+def test_solo_usa_xp(monkeypatch):
+    # sin np en el módulo ni en los valores por defecto: si una función no usa o no pasa xp, falla
+    vec = _vecinos(agitar(red_hexagonal(10, 10), 0.08))
+    esperado = po.resumir(vec)
+    monkeypatch.setattr(po, "np", None)
+    for funcion in (po.psi_k, po.psi_global, po.resumir):
+        monkeypatch.setattr(funcion, "__defaults__", funcion.__defaults__[:-1] + (None,))     # xp es el último
+    assert po.resumir(vec, xp=np) == esperado
+    assert po.psi_global(po.psi_k(vec, 6, xp=np), xp=np) == esperado["psi6_global"]
+
+
 def test_red_hexagonal_con_ny_impar():
     # con ny impar la red no encaja en la caja periódica
     with pytest.raises(ValueError):

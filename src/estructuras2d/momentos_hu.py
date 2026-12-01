@@ -10,7 +10,7 @@ Para cada partícula j:
 
 Cada configuración se resume con la media y la desviación típica de los 7 valores: 14 columnas en la matriz.
 
-Este módulo vale para CPU y GPU: las funciones reciben xp (numpy o cupy).
+Se ejecuta en: CPU y GPU (las funciones reciben xp = numpy o cupy).
 """
 
 import numpy as np
@@ -24,32 +24,36 @@ N_HU = 7
 TOLERANCIA_RADIO = 1e-5     # margen relativo: en el borde, el redondeo puede dar una distancia algo mayor que R
 
 
-def imagenes_parche(vecinos, d1, pixeles=PIXELES, xp=np):
+def imagenes_parche(vecinos, d1, radio_parche=RADIO_PARCHE, sigma=SIGMA, margen=MARGEN, pixeles=PIXELES,
+                    comprobar=True, xp=np):
     """Imagen del parche de cada partícula: array (N, P, P), con la y en las filas y la x en las columnas
-        vecinos: resultado de una búsqueda por radio con rc = RADIO_PARCHE * d1
+        vecinos: resultado de una búsqueda por radio con rc = radio_parche * d1
                  No valen las vecinas de psi_k, que se buscan con un radio menor (1.3 * d1)
+        radio_parche y sigma van en unidades de d1, y margen en unidades de sigma
+        comprobar: error si hay vecinas más lejanas que el radio (con un margen, TOLERANCIA_RADIO). En la GPU obliga
+                   a esperar al resultado, así que se puede desactivar para medir tiempos
 
         La gaussiana en 2D es el producto de una en x y otra en y, así que la imagen es un producto de matrices"""
     desplazamientos = vecinos.desplazamientos       # (N, M, 2)
     tipo = desplazamientos.dtype
     d1 = float(d1)
-    radio = RADIO_PARCHE * d1
-    if bool(xp.any(vecinos.distancias > radio * (1 + TOLERANCIA_RADIO))):
-        raise ValueError(f"Hay vecinas a más de {radio:.3f}: hay que buscarlas con radio RADIO_PARCHE * d1")
-    sigma = SIGMA * d1
-    borde = radio + MARGEN * sigma
+    radio = radio_parche * d1
+    if comprobar and bool(xp.any(vecinos.distancias > radio * (1 + TOLERANCIA_RADIO))):
+        raise ValueError(f"Hay vecinas a más de {radio:.3f}: hay que buscarlas con radio radio_parche * d1")
+    ancho = sigma * d1
+    borde = radio + margen * ancho
     lado = 2 * borde / pixeles
 
     centros = -borde + (xp.arange(pixeles, dtype=tipo) + 0.5) * lado     # centro de cada píxel, (P,)
     dx = centros - desplazamientos[:, :, 0, None]                        # (N, M, P)
     dy = centros - desplazamientos[:, :, 1, None]
-    gx = xp.exp(-dx**2 / (2 * sigma**2))
-    gy = xp.exp(-dy**2 / (2 * sigma**2))
+    gx = xp.exp(-dx**2 / (2 * ancho**2))
+    gy = xp.exp(-dy**2 / (2 * ancho**2))
     gx = gx * vecinos.mascara[:, :, None]                                # los huecos no se dibujan
     imagenes = xp.matmul(gy.transpose(0, 2, 1), gx)                      # (N, P, P)
 
     # la propia partícula, en el centro
-    g0 = xp.exp(-centros**2 / (2 * sigma**2))
+    g0 = xp.exp(-centros**2 / (2 * ancho**2))
     return imagenes + xp.outer(g0, g0)
 
 
@@ -118,18 +122,20 @@ def resumir_valores(valores, xp=np):
         Devuelve un diccionario con el nombre de cada columna: {"hu1_media": ..., "hu1_std": ..., ...}"""
     medias = xp.mean(valores, axis=0)
     desviaciones = xp.std(valores, axis=0)
+    medias, desviaciones = xp.stack((medias, desviaciones)).tolist()    # se pasan a la CPU una sola vez
 
     fila = {}
     for i in range(N_HU):
-        fila[f"hu{i + 1}_media"] = float(medias[i])
-        fila[f"hu{i + 1}_std"] = float(desviaciones[i])
+        fila[f"hu{i + 1}_media"] = medias[i]
+        fila[f"hu{i + 1}_std"] = desviaciones[i]
     return fila
 
 
-def resumir_hu(vecinos, d1, pixeles=PIXELES, xp=np):
+def resumir_hu(vecinos, d1, radio_parche=RADIO_PARCHE, sigma=SIGMA, margen=MARGEN, pixeles=PIXELES, comprobar=True,
+               xp=np):
     """Resumen de una configuración: las 14 columnas de los momentos de Hu
-        vecinos: las de la búsqueda con radio RADIO_PARCHE * d1 (ver imagenes_parche)"""
-    imagenes = imagenes_parche(vecinos, d1, pixeles, xp)
+        vecinos: las de la búsqueda con radio radio_parche * d1 (ver imagenes_parche, y los demás parámetros)"""
+    imagenes = imagenes_parche(vecinos, d1, radio_parche, sigma, margen, pixeles, comprobar, xp)
     invariantes = momentos_hu(imagenes, xp)
     valores = log_con_signo(invariantes, xp)
     return resumir_valores(valores, xp)

@@ -154,8 +154,8 @@ eso su desviación es grande.
 ## 4. Estructura CPU/GPU del código (30/11/2026)
 
 **Decisión.**
-- Un solo código para CPU y GPU en los módulos compartidos: las funciones reciben el módulo
-  (xp = numpy o cupy).
+- Un solo código para CPU y GPU en los módulos compartidos (periodicidad, parametros_orden y momentos_hu):
+  las funciones reciben el módulo (xp = numpy o cupy).
 - Todos los módulos van en src/estructuras2d/, sin subcarpetas. Lo que solo existe en GPU va
   en ficheros con el prefijo gpu_ (solo esos importan cupy).
 - Las salidas que dependen de la versión van en resultados/cpu y resultados/gpu. Las que no (el
@@ -166,19 +166,30 @@ eso su desviación es grande.
 **Justificación.** Así la comparación de tiempos es entre el mismo algoritmo en psi y Hu. La
 búsqueda de vecinas es distinta en cada versión y se compara con las cuatro líneas base (bucles,
 fuerza bruta, listas de celdas y cKDTree) en el banco de pruebas. La matriz en CPU usa cKDTree con
-1 hilo, así que t_d1, t_vecinos_psi y t_vecinos_parche no son del mismo algoritmo que en GPU.
+1 hilo, así que t_arbol, t_d1, t_vecinos_psi y t_vecinos_parche no son del mismo algoritmo que en GPU.
 Lo valoró el
 cotutor en la carta del 10/11/2026 (apartado 1, "Valoración general": "mismo código
 NumPy/CuPy para CPU y GPU") y en la del 12/11/2026 (apartado 2.1: "la función recibe el
 módulo, numpy o cupy, como parámetro" y "garantiza una comparación equitativa").
 
 **Pendiente para la GPU:**
-- Adaptar periodicidad y parametros_orden a xp cuando empiece la GPU. De momento solo
-  momentos_hu lo está.
+- Probar los módulos compartidos con CuPy en el clúster: hasta ahora solo se han ejecutado con NumPy (01/12/2026;
+  las funciones que usan existen en CuPy 14.2). En concreto, falta comprobar nanmean con números complejos, que
+  usan psi_global y resumir.
 - imagenes_parche admite distancias hasta un 1e-5 relativo por encima de R: en el borde, el
   redondeo puede dar una distancia algo mayor, sobre todo en float32.
 - Las imágenes de los parches ocupan unos 16 GB con 2·10⁶ partículas (P = 32, float64):
   habrá que trabajar por lotes.
+
+
+**Correcciones de la revisión del cotutor** (carta del 01/12/2026; matriz.csv sale idéntica):
+- El árbol k-d se construye una sola vez por frame (antes, tres: d1, vecinos_psi y vecinos_parche), para no
+  penalizar la línea base de CPU. Se reutiliza el árbol en lugar de filtrar las vecinas de psi a partir de las
+  del parche: así no cambia el orden de las vecinas ni, por tanto, el redondeo de las sumas. Su tiempo va en t_arbol.
+- Los resúmenes de psi y de Hu pasan los valores a la CPU una sola vez por configuración, y la comprobación de
+  imagenes_parche se puede desactivar (comprobar=False) para medir tiempos, porque obliga a esperar a la GPU.
+- Los parámetros de psi y de Hu son argumentos opcionales de calcular_fila, con los valores de estas decisiones por
+  defecto. Al usar otro método de búsqueda cambia el orden de las vecinas y el resultado solo coincide salvo redondeo.
 
 
 ## 5. Dónde se buscan las vecinas de psi y las del parche (30/11/2026)
@@ -281,8 +292,6 @@ HEX-p50 (1,5215) y parecida a la de HEX-p60 (1,5641).
 
 ## Pendiente para el final de la parte de CPU
 
-- scripts/ver_matriz.py: figuras de la matriz para la memoria (dispersión por clase y separación
-  de cada característica). Salidas en resultados/analisis/, como las de g_r.py.
 - Scripts que generen las tablas de las decisiones 1 (vecinas por clase en el último frame), 2 (errores
   al girar) y 3 (float32, float64 y longdouble), que salieron de prototipos. Por ejemplo
   scripts/validar_hu.py. Así la memoria es reproducible.

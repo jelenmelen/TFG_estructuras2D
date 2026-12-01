@@ -4,6 +4,8 @@ FUNCIÓN DE DISTRIBUCIÓN RADIAL g(r) Y COMPROBACIÓN DEL RADIO DE CORTE (solo C
 g(r) compara cuántas partículas hay a distancia r de una dada con las que habría si estuvieran al azar:
     g = 1 si están al azar, g > 1 en una capa de vecinas y g = 0 en un hueco entre capas
 Las distancias se miden en unidades de d1 (distancia media a la vecina más próxima del frame).
+
+Se ejecuta en: CPU.
 """
 
 import numpy as np

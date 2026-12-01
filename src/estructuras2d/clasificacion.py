@@ -10,6 +10,8 @@ Validación agrupada por series:
 La estandarización va dentro del Pipeline: se ajusta solo con los datos de entrenamiento de cada partición.
 
 Cada prueba tiene una sola clase, así que las métricas se calculan con las predicciones de todas las particiones juntas.
+
+Se ejecuta en: CPU.
 """
 
 import csv
@@ -17,7 +19,7 @@ from dataclasses import dataclass
 
 import numpy as np
 from sklearn.ensemble import RandomForestClassifier
-from sklearn.metrics import (accuracy_score, confusion_matrix, f1_score, precision_recall_fscore_support, recall_score)
+from sklearn.metrics import accuracy_score, confusion_matrix, f1_score, precision_recall_fscore_support, recall_score
 from sklearn.model_selection import GridSearchCV, LeaveOneGroupOut, StratifiedGroupKFold
 from sklearn.neighbors import KNeighborsClassifier
 from sklearn.neural_network import MLPClassifier

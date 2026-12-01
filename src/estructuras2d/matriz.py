@@ -8,6 +8,9 @@ Una fila por frame:
 Aquí se hacen las dos búsquedas de vecinas, cada una con su radio (las usan también los transformadores):
     - buscar_vecinos_psi:    rc = FACTOR_RC * d1
     - buscar_vecinos_parche: R = RADIO_PARCHE * d1
+En calcular_fila el árbol k-d se construye una sola vez, y lo usan d1 y (con radio_kdtree) las dos búsquedas.
+
+Se ejecuta en: CPU.
 """
 
 import csv
@@ -54,29 +57,46 @@ def nombres_columnas():
     return nombres_psi() + nombres_hu()
 
 
-def buscar_vecinos_psi(config, d1):
-    """Vecinas para psi_k: radio FACTOR_RC * d1"""
-    return v.radio_kdtree(config.posiciones, config.caja, v.FACTOR_RC * d1, hilos=HILOS)
+def _buscar(config, rc, buscar, arbol):
+    """Búsqueda por radio con cualquier método. El árbol y los hilos solo valen para radio_kdtree"""
+    if buscar is v.radio_kdtree:
+        return buscar(config.posiciones, config.caja, rc, hilos=HILOS, arbol=arbol)
+    return buscar(config.posiciones, config.caja, rc)
 
 
-def buscar_vecinos_parche(config, d1):
-    """Vecinas para los momentos de Hu: radio RADIO_PARCHE * d1"""
-    return v.radio_kdtree(config.posiciones, config.caja, mh.RADIO_PARCHE * d1, hilos=HILOS)
+def buscar_vecinos_psi(config, d1, factor_rc=v.FACTOR_RC, buscar=v.radio_kdtree, arbol=None):
+    """Vecinas para psi_k: radio factor_rc * d1
+        buscar: función de búsqueda por radio de vecinos.py; arbol, como en vecinos.radio_kdtree"""
+    return _buscar(config, factor_rc * d1, buscar, arbol)
 
 
-def calcular_fila(config):
+def buscar_vecinos_parche(config, d1, radio_parche=mh.RADIO_PARCHE, buscar=v.radio_kdtree, arbol=None):
+    """Vecinas para los momentos de Hu: radio radio_parche * d1 (buscar y arbol, como en buscar_vecinos_psi)"""
+    return _buscar(config, radio_parche * d1, buscar, arbol)
+
+
+def calcular_fila(config, factor_rc=v.FACTOR_RC, radio_parche=mh.RADIO_PARCHE, sigma=mh.SIGMA, margen=mh.MARGEN,
+                  pixeles=mh.PIXELES, buscar=v.radio_kdtree):
     """Características de una configuración y tiempo de cada etapa (en segundos)
+        factor_rc: rc = factor_rc * d1
+        radio_parche, sigma, margen y pixeles: los de momentos_hu.imagenes_parche
+        buscar: función de búsqueda por radio de vecinos.py. d1 se calcula siempre con cKDTree
         Devuelve dos diccionarios: características y tiempos"""
     tiempos = {}
 
     t0 = time.perf_counter()
-    d1 = v.distancia_primera_vecina(config.posiciones, config.caja, HILOS)
+    arbol = v.crear_arbol(config.posiciones, config.caja)
+    t1 = time.perf_counter()
+    tiempos["t_arbol"] = t1 - t0
+
+    t0 = time.perf_counter()
+    d1 = v.distancia_primera_vecina(config.posiciones, config.caja, HILOS, arbol)
     t1 = time.perf_counter()
     tiempos["t_d1"] = t1 - t0
 
     # parámetros de orden
     t0 = time.perf_counter()
-    vecinos_psi = buscar_vecinos_psi(config, d1)
+    vecinos_psi = buscar_vecinos_psi(config, d1, factor_rc, buscar, arbol)
     t1 = time.perf_counter()
     tiempos["t_vecinos_psi"] = t1 - t0
 
@@ -87,12 +107,12 @@ def calcular_fila(config):
 
     # momentos de Hu
     t0 = time.perf_counter()
-    vecinos_parche = buscar_vecinos_parche(config, d1)
+    vecinos_parche = buscar_vecinos_parche(config, d1, radio_parche, buscar, arbol)
     t1 = time.perf_counter()
     tiempos["t_vecinos_parche"] = t1 - t0
 
     t0 = time.perf_counter()
-    imagenes = mh.imagenes_parche(vecinos_parche, d1)
+    imagenes = mh.imagenes_parche(vecinos_parche, d1, radio_parche, sigma, margen, pixeles)
     t1 = time.perf_counter()
     tiempos["t_imagenes"] = t1 - t0
 

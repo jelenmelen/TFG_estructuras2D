@@ -43,6 +43,7 @@ python scripts/dibujar_redes.py      # figura de las redes de prueba
 python scripts/psi_un_frame.py       # psi_k por clase y tiempos de la búsqueda de vecinas
 python scripts/generar_matriz.py     # matriz de características (unos 2 minutos)
 python scripts/g_r.py                # g(r) y comparación de criterios (unos 3 minutos)
+python scripts/ver_matriz.py         # figuras de la matriz
 python scripts/comparar_caminos.py   # transformadores frente a la matriz (unos 4 minutos)
 python scripts/clasificar.py         # clasificación por series (unos 8 minutos; --balanced: con pesos de clase)
 python scripts/analizar_fallos.py    # análisis de los fallos y de los frames repetidos
@@ -58,9 +59,9 @@ TFG_estructuras2D/
 ├── src/estructuras2d/
 │   ├── __init__.py                 lista de módulos
 │   ├── lectura.py                  lee los ficheros .nc y su información
-│   ├── periodicidad.py             condiciones periódicas e imagen mínima
+│   ├── periodicidad.py             condiciones periódicas e imagen mínima (compartido CPU/GPU, xp)
 │   ├── vecinos.py                  búsqueda de vecinas (por radio y por número fijo)
-│   ├── parametros_orden.py         parámetros de orden psi_k y su resumen
+│   ├── parametros_orden.py         parámetros de orden psi_k y su resumen (compartido CPU/GPU, xp)
 │   ├── momentos_hu.py              momentos de Hu de un parche por partícula (compartido CPU/GPU, xp)
 │   ├── matriz.py                   matriz de características: una fila por frame
 │   ├── distribucion_radial.py      g(r) y comprobación del radio de corte
@@ -84,6 +85,7 @@ TFG_estructuras2D/
 │   ├── psi_un_frame.py             psi_k por clase y tiempos de la búsqueda de vecinas
 │   ├── generar_matriz.py           matriz de características, tiempos y parámetros
 │   ├── g_r.py                      g(r) por clase y comparación de criterios
+│   ├── ver_matriz.py               figuras de la matriz por clase
 │   ├── comparar_caminos.py         transformadores frente a la matriz
 │   ├── clasificar.py               clasificación y métricas
 │   └── analizar_fallos.py          análisis de los fallos y de los frames repetidos

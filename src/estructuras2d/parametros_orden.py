@@ -14,6 +14,8 @@ Si una partícula no tiene vecinas (puede pasar con el radio de corte), su psi_k
 
 Cada configuración se resume con la media y la desviación típica de |psi_k(j)| y con el parámetro global Psi_k:
 son 3 columnas por orden en la matriz.
+
+Se ejecuta en: CPU y GPU (las funciones reciben xp = numpy o cupy).
 """
 
 import numpy as np
@@ -21,38 +23,45 @@ import numpy as np
 ORDENES = (4, 5, 6, 12)     # órdenes k de psi
 
 
-def psi_k(vecinos, k):
+def psi_k(vecinos, k, xp=np):
     """Devuelve psi_k(j) de cada partícula: array complejo de forma (N,)
         vecinos: resultado de cualquier búsqueda de vecinos.py"""
     dx = vecinos.desplazamientos[:, :, 0]
     dy = vecinos.desplazamientos[:, :, 1]
-    theta = np.arctan2(dy, dx)                  # ángulo de cada enlace, (N, M)
-    terminos = np.exp(1j * k * theta)
+    theta = xp.arctan2(dy, dx)                  # ángulo de cada enlace, (N, M)
+    terminos = xp.exp(1j * k * theta)
     terminos[~vecinos.mascara] = 0              # las casillas vacías (-1) no suman
     suma = terminos.sum(axis=1)                 # suma por partícula, (N,)
     n = vecinos.n_vecinas
 
-    psi = np.full(len(n), np.nan + 0j)          # NaN por defecto
     tiene = n > 0
-    psi[tiene] = suma[tiene] / n[tiene]         # solo se divide donde hay vecinas
-    return psi
+    divisor = xp.where(tiene, n, 1)             # para no dividir entre 0
+    return xp.where(tiene, suma / divisor, xp.nan)
 
 
-def psi_global(psi):
+def psi_global(psi, xp=np):
     """Parámetro global del sistema: Psi_k = |media de psi_k(j)|
         Se ignoran las partículas sin vecinas (NaN)"""
-    return float(np.abs(np.nanmean(psi)))
+    return float(xp.abs(xp.nanmean(psi)))
 
 
-def resumir(vecinos, ordenes=ORDENES):
+def resumir(vecinos, ordenes=ORDENES, xp=np):
     """Resumen de una configuración para cada orden -> media, desviación típica de |psi_k(j)| y parámetro global Psi_k
         Devuelve un diccionario con el nombre de cada columna:
         {"psi4_media": ..., "psi4_std": ..., "psi4_global": ..., "psi5_media": ..., ...}"""
-    fila = {}
+    valores = []
     for k in ordenes:
-        psi = psi_k(vecinos, k)
-        modulo = np.abs(psi)
-        fila[f"psi{k}_media"] = float(np.nanmean(modulo))
-        fila[f"psi{k}_std"] = float(np.nanstd(modulo))
-        fila[f"psi{k}_global"] = psi_global(psi)
+        psi = psi_k(vecinos, k, xp)
+        modulo = xp.abs(psi)
+        valores.append(xp.nanmean(modulo))
+        valores.append(xp.nanstd(modulo))
+        valores.append(xp.abs(xp.nanmean(psi)))
+    valores = xp.stack(valores).tolist()        # se pasan a la CPU una sola vez
+
+    fila = {}
+    for i in range(len(ordenes)):
+        k = ordenes[i]
+        fila[f"psi{k}_media"] = valores[3 * i]
+        fila[f"psi{k}_std"] = valores[3 * i + 1]
+        fila[f"psi{k}_global"] = valores[3 * i + 2]
     return fila

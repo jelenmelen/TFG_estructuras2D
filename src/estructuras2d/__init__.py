@@ -1,7 +1,7 @@
 """
 estructuras2d: reconocimiento y clasificación de estructuras bidimensionales
 
-Módulos (versión en CPU; momentos_hu vale también para la GPU):
+Módulos (versión en CPU; periodicidad, parametros_orden y momentos_hu valen también para la GPU):
   lectura             -> lectura de los ficheros .nc y de su información
   periodicidad        -> condiciones periódicas e imagen mínima
   vecinos             -> búsqueda de vecinos (bucles, fuerza bruta, listas de celdas y árbol k-d)

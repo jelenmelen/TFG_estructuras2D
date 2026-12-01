@@ -8,6 +8,8 @@ Reciben una lista de configuraciones y devuelven una matriz de NumPy con una fil
 
 No aprenden nada de los datos: fit no guarda nada. Dan lo mismo que la matriz precalculada, que es la que se usa
 en los experimentos.
+
+Se ejecuta en: CPU.
 """
 
 import numpy as np
