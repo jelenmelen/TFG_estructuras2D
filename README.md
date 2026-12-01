@@ -1,23 +1,33 @@
-# Reconocimiento y clasificación de estructuras bidimensionales
+# Desarrollo de un Sistema de Reconocimiento y Clasificación de Estructuras Bidimensionales en GPU
 
-Trabajo Fin de Grado (ETSIINF, UPM). A partir de simulaciones 2D de partículas
-core-corona se calculan descriptores de cada configuración (parámetros de orden
-y momentos de Hu) y se clasifica su estructura: fluido, cuadrada
+Trabajo Fin de Grado · Grado en Ingeniería Informática · ETSIINF, Universidad Politécnica de Madrid
+
+- Autora: Elena Gallego Alcázar
+- Tutor: Nazario Félix González
+- Cotutor: Antonio Díaz Pozuelo
+
+A partir de simulaciones 2D de partículas core-corona se calculan descriptores de cada
+configuración (parámetros de orden y momentos de Hu) y se clasifica su estructura: fluido, cuadrada
 (SQ), H, sigma o hexagonal (HEX).
 
 ## Instalación
 
-Con conda, desde la carpeta raíz:
+Se necesita Python 3.10 o posterior. Se recomienda instalarlo en un entorno aislado, por ejemplo con conda:
 
 ```bash
 conda create -n tfg python=3.12
 conda activate tfg
+```
+
+Después, desde la carpeta raíz:
+
+```bash
 pip install -r requirements.txt
 pip install -e .
 ```
 
-La versión en GPU usará CuPy (`requirements-gpu.txt`, CUDA 12.x). Solo hace falta
-en el clúster o en un ordenador con GPU NVIDIA.
+La versión en GPU usará CuPy (`requirements-gpu.txt`, CUDA 12.x).
+Solo hace falta en el clúster o en un ordenador con GPU NVIDIA.
 
 ## Datos
 
@@ -40,41 +50,42 @@ Las salidas se guardan en `resultados/`. Lo que depende de la versión va en
 
 ## Estructura
 
-```
+```text
+TFG_estructuras2D/
 ├── src/estructuras2d/
-│   ├── __init__.py           lista de módulos
-│   ├── lectura.py            lee los ficheros .nc y su información
-│   ├── periodicidad.py       condiciones periódicas e imagen mínima
-│   ├── vecinos.py            búsqueda de vecinas (por radio y por número fijo)
-│   ├── parametros_orden.py   parámetros de orden psi_k y su resumen
-│   ├── momentos_hu.py        momentos de Hu de un parche por partícula (compartido CPU/GPU, xp)
-│   ├── matriz.py             matriz de características: una fila por frame
-│   ├── distribucion_radial.py  g(r) y comprobación del radio de corte
-│   └── redes.py              redes perfectas para las pruebas
+│   ├── __init__.py                 lista de módulos
+│   ├── lectura.py                  lee los ficheros .nc y su información
+│   ├── periodicidad.py             condiciones periódicas e imagen mínima
+│   ├── vecinos.py                  búsqueda de vecinas (por radio y por número fijo)
+│   ├── parametros_orden.py         parámetros de orden psi_k y su resumen
+│   ├── momentos_hu.py              momentos de Hu de un parche por partícula (compartido CPU/GPU, xp)
+│   ├── matriz.py                   matriz de características: una fila por frame
+│   ├── distribucion_radial.py      g(r) y comprobación del radio de corte
+│   └── redes.py                    redes perfectas para las pruebas
 ├── tests/
-│   ├── conftest.py           dónde están los datos
-│   ├── test_lectura.py       lectura de los datos
-│   ├── test_periodicidad.py  condiciones periódicas
-│   ├── test_vecinos.py       búsqueda de vecinas
-│   ├── test_parametros_orden.py  psi_k y valores de referencia
-│   ├── test_momentos_hu.py   momentos de Hu
-│   ├── test_matriz.py        matriz de características
-│   └── test_distribucion_radial.py  g(r) y comparación de criterios
+│   ├── conftest.py                 dónde están los datos
+│   ├── test_lectura.py             lectura de los datos
+│   ├── test_periodicidad.py        condiciones periódicas
+│   ├── test_vecinos.py             búsqueda de vecinas
+│   ├── test_parametros_orden.py    psi_k y valores de referencia
+│   ├── test_momentos_hu.py         momentos de Hu
+│   ├── test_matriz.py              matriz de características
+│   └── test_distribucion_radial.py g(r) y comparación de criterios
 ├── scripts/
-│   ├── explorar_dataset.py   inventario del conjunto de datos
-│   ├── dibujar_redes.py      figura de las redes de prueba
-│   ├── psi_un_frame.py       psi_k por clase y tiempos de la búsqueda de vecinas
-│   ├── generar_matriz.py     matriz de características, tiempos y parámetros
-│   └── g_r.py                g(r) por clase y comparación de criterios
+│   ├── explorar_dataset.py         inventario del conjunto de datos
+│   ├── dibujar_redes.py            figura de las redes de prueba
+│   ├── psi_un_frame.py             psi_k por clase y tiempos de la búsqueda de vecinas
+│   ├── generar_matriz.py           matriz de características, tiempos y parámetros
+│   └── g_r.py                      g(r) por clase y comparación de criterios
 ├── docs/
-│   └── DECISIONES.md         decisiones de diseño y su justificación
-├── datos/                    ficheros .nc (no se suben al repositorio)
-├── resultados/               salidas generadas (no se suben al repositorio)
-│   ├── analisis/             g(r) y figuras de análisis
-│   └── cpu/                  lo que depende de la versión en CPU
-├── pyproject.toml            configuración del paquete y de pytest
-├── requirements.txt          dependencias de la versión en CPU
-└── requirements-gpu.txt      dependencias de la GPU (clúster)
+│   └── DECISIONES.md               decisiones de diseño y su justificación
+├── datos/                          ficheros .nc (no se suben al repositorio)
+├── resultados/                     salidas generadas (no se suben al repositorio)
+│   ├── analisis/                   g(r) y figuras de análisis
+│   └── cpu/                        lo que depende de la versión en CPU
+├── pyproject.toml                  configuración del paquete y de pytest
+├── requirements.txt                dependencias de la versión en CPU
+└── requirements-gpu.txt            dependencias de la GPU (clúster)
 ```
 
 ## Estado
@@ -84,5 +95,6 @@ Las salidas se guardan en `resultados/`. Lo que depende de la versión va en
 - [x] Parámetros de orden en CPU
 - [x] Momentos de Hu en CPU
 - [x] Matriz de características en CPU
+- [x] Validación del radio de corte con g(r) y comparación de criterios
 - [ ] Integración con scikit-learn
 - [ ] Versión en GPU

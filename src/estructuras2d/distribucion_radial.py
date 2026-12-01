@@ -34,12 +34,12 @@ def calcular_g_r(config):
 
     n_intervalos = int(round(R_MAX / INTERVALO))
     bordes = np.linspace(0.0, R_MAX, n_intervalos + 1)
-    pares, _ = np.histogram(distancias, bordes)
+    pares, _ = np.histogram(distancias, bordes)         # cuántas distancias caen en cada intervalo
 
-    densidad = n / (config.caja[0] * config.caja[1])
+    densidad = n / (config.caja[0] * config.caja[1])            # partículas por unidad de área
     area = np.pi * (bordes[1:]**2 - bordes[:-1]**2) * d1**2     # área de cada anillo
     g = pares / (n * densidad * area)
-    r = (bordes[1:] + bordes[:-1]) / 2
+    r = (bordes[1:] + bordes[:-1]) / 2      # centro de cada intervalo
     return r, g
 
 
@@ -56,13 +56,13 @@ def primer_minimo(r, g):
         hueco que llega hasta el final de esa zona"""
     g = suavizar(g)
     antes = r < FIN_PRIMER_PICO
-    g_antes = np.where(antes, g, -1)
-    i_pico1 = np.argmax(g_antes)
+    g_antes = np.where(antes, g, -1)        # fuera de la zona del primer pico, pone -1 para que no se considere
+    i_pico1 = np.argmax(g_antes)            # posición del máximo = primer pico
     zona = (r >= SEGUNDO_PICO[0]) & (r <= SEGUNDO_PICO[1])
     g_zona = np.where(zona, g, -1)
     i_pico2 = np.argmax(g_zona)
-    tramo = g[i_pico1:i_pico2 + 1]
-    altura = tramo.min()
+    tramo = g[i_pico1:i_pico2 + 1]          # la curva entre los dos picos
+    altura = tramo.min()                    # lo más bajo entre los dos picos
     cercanos, = np.nonzero(tramo <= altura + TOLERANCIA)
     centro = int(np.median(cercanos))
     i = i_pico1 + centro
@@ -78,6 +78,7 @@ def valor_en(r, g, x):
 def porcentaje_esperadas(config, factores, esperadas):
     """% de partículas con el número de vecinas esperado, para cada factor (rc = factor * d1)"""
     d1 = v.distancia_primera_vecina(config.posiciones, config.caja)
+    # una sola búsqueda con el radio más grande
     vecinos = v.radio_kdtree(config.posiciones, config.caja, max(factores) * d1 * 1.001)
     porcentajes = np.zeros(len(factores))
     for i in range(len(factores)):
@@ -91,8 +92,8 @@ def sobrantes_y_perdidas(n_vecinas, nj):
     """Con nj vecinas fijas: % de las elegidas que están fuera de rc y % de las de dentro de rc que no se eligen
         n_vecinas: vecinas de cada partícula con el radio de corte, (N,)
         Cada porcentaje es respecto a su total: las nj * N elegidas y las que hay dentro de rc"""
-    sobran = np.maximum(nj - n_vecinas, 0).sum()
-    faltan = np.maximum(n_vecinas - nj, 0).sum()
+    sobran = np.maximum(nj - n_vecinas, 0).sum()        # si nj > las que hay, la diferencia sobra
+    faltan = np.maximum(n_vecinas - nj, 0).sum()        # si nj < las que hay, la diferencia falta
     elegidas = nj * len(n_vecinas)
     dentro = n_vecinas.sum()
     porcentaje_sobran = 100 * sobran / elegidas
@@ -110,6 +111,6 @@ def _claves(vecinos):
 def porcentaje_cambian(antes, despues):
     """% de partículas que tienen alguna vecina distinta en las dos búsquedas"""
     n = len(antes.indices)
-    distintas = np.setxor1d(_claves(antes), _claves(despues))       # parejas que están solo en una
-    particulas = np.unique(distintas // n)
+    distintas = np.setxor1d(_claves(antes), _claves(despues))       # parejas que están solo en una de las dos búsquedas
+    particulas = np.unique(distintas // n)                          # a qué partículas pertenecen esas parejas
     return 100 * len(particulas) / n
