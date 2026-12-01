@@ -9,5 +9,7 @@ Módulos (versión en CPU; momentos_hu vale también para la GPU):
   momentos_hu         -> momentos de Hu de un parche alrededor de cada partícula
   matriz              -> matriz de características (una fila por frame, en CPU)
   distribucion_radial -> g(r) y comprobación del radio de corte
+  transformadores     -> transformadores de scikit-learn (psi y Hu)
+  clasificacion       -> clasificadores, validación por series y métricas
   redes               -> redes perfectas para las pruebas
 """

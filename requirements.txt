@@ -2,7 +2,7 @@
 numpy
 scipy
 netCDF4
-scikit-learn
+scikit-learn>=1.5   # verbose_feature_names_out en FeatureUnion
 scikit-image   # solo para los tests de Hu
 matplotlib
 pytest

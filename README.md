@@ -43,6 +43,9 @@ python scripts/dibujar_redes.py      # figura de las redes de prueba
 python scripts/psi_un_frame.py       # psi_k por clase y tiempos de la búsqueda de vecinas
 python scripts/generar_matriz.py     # matriz de características (unos 2 minutos)
 python scripts/g_r.py                # g(r) y comparación de criterios (unos 3 minutos)
+python scripts/comparar_caminos.py   # transformadores frente a la matriz (unos 4 minutos)
+python scripts/clasificar.py         # clasificación por series (unos 8 minutos; --balanced: con pesos de clase)
+python scripts/analizar_fallos.py    # análisis de los fallos y de los frames repetidos
 ```
 
 Las salidas se guardan en `resultados/`. Lo que depende de la versión va en
@@ -61,6 +64,8 @@ TFG_estructuras2D/
 │   ├── momentos_hu.py              momentos de Hu de un parche por partícula (compartido CPU/GPU, xp)
 │   ├── matriz.py                   matriz de características: una fila por frame
 │   ├── distribucion_radial.py      g(r) y comprobación del radio de corte
+│   ├── transformadores.py          transformadores de scikit-learn (psi y Hu)
+│   ├── clasificacion.py            clasificadores, validación por series y métricas
 │   └── redes.py                    redes perfectas para las pruebas
 ├── tests/
 │   ├── conftest.py                 dónde están los datos
@@ -70,13 +75,18 @@ TFG_estructuras2D/
 │   ├── test_parametros_orden.py    psi_k y valores de referencia
 │   ├── test_momentos_hu.py         momentos de Hu
 │   ├── test_matriz.py              matriz de características
-│   └── test_distribucion_radial.py g(r) y comparación de criterios
+│   ├── test_distribucion_radial.py g(r) y comparación de criterios
+│   ├── test_transformadores.py     transformadores
+│   └── test_clasificacion.py       validación por series y métricas
 ├── scripts/
 │   ├── explorar_dataset.py         inventario del conjunto de datos
 │   ├── dibujar_redes.py            figura de las redes de prueba
 │   ├── psi_un_frame.py             psi_k por clase y tiempos de la búsqueda de vecinas
 │   ├── generar_matriz.py           matriz de características, tiempos y parámetros
-│   └── g_r.py                      g(r) por clase y comparación de criterios
+│   ├── g_r.py                      g(r) por clase y comparación de criterios
+│   ├── comparar_caminos.py         transformadores frente a la matriz
+│   ├── clasificar.py               clasificación y métricas
+│   └── analizar_fallos.py          análisis de los fallos y de los frames repetidos
 ├── docs/
 │   └── DECISIONES.md               decisiones de diseño y su justificación
 ├── datos/                          ficheros .nc (no se suben al repositorio)
@@ -96,5 +106,5 @@ TFG_estructuras2D/
 - [x] Momentos de Hu en CPU
 - [x] Matriz de características en CPU
 - [x] Validación del radio de corte con g(r) y comparación de criterios
-- [ ] Integración con scikit-learn
+- [x] Integración con scikit-learn
 - [ ] Versión en GPU

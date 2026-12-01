@@ -5,9 +5,9 @@ Una fila por frame:
     - información del frame (no entra al clasificador): fichero, frame, etiqueta, serie, presión, temperatura y N
     - 26 características: 12 de psi_k (media, desviación y global de 4 órdenes) y 14 de Hu (media y desviación de 7)
 
-Aquí se hacen las dos búsquedas de vecinas, cada una con su radio:
-    - vecinos_psi:    rc = FACTOR_RC * d1
-    - vecinos_parche: R = RADIO_PARCHE * d1
+Aquí se hacen las dos búsquedas de vecinas, cada una con su radio (las usan también los transformadores):
+    - buscar_vecinos_psi:    rc = FACTOR_RC * d1
+    - buscar_vecinos_parche: R = RADIO_PARCHE * d1
 """
 
 import csv
@@ -30,34 +30,53 @@ HILOS = 1       # hilos de la búsqueda de vecinas
 COLUMNAS_INFO = ("fichero", "frame", "etiqueta", "serie", "presion", "temperatura", "n_particulas")
 
 
-def nombres_columnas():
-    """Nombres de las 26 características, en el orden en que se guardan"""
+def nombres_psi():
+    """Nombres de las 12 características de psi_k"""
     nombres = []
     for k in po.ORDENES:
         nombres.append(f"psi{k}_media")
         nombres.append(f"psi{k}_std")
         nombres.append(f"psi{k}_global")
+    return nombres
+
+
+def nombres_hu():
+    """Nombres de las 14 características de Hu"""
+    nombres = []
     for i in range(mh.N_HU):
         nombres.append(f"hu{i + 1}_media")
         nombres.append(f"hu{i + 1}_std")
     return nombres
 
 
+def nombres_columnas():
+    """Nombres de las 26 características, en el orden en que se guardan"""
+    return nombres_psi() + nombres_hu()
+
+
+def buscar_vecinos_psi(config, d1):
+    """Vecinas para psi_k: radio FACTOR_RC * d1"""
+    return v.radio_kdtree(config.posiciones, config.caja, v.FACTOR_RC * d1, hilos=HILOS)
+
+
+def buscar_vecinos_parche(config, d1):
+    """Vecinas para los momentos de Hu: radio RADIO_PARCHE * d1"""
+    return v.radio_kdtree(config.posiciones, config.caja, mh.RADIO_PARCHE * d1, hilos=HILOS)
+
+
 def calcular_fila(config):
     """Características de una configuración y tiempo de cada etapa (en segundos)
         Devuelve dos diccionarios: características y tiempos"""
-    posiciones = config.posiciones
-    caja = config.caja
     tiempos = {}
 
     t0 = time.perf_counter()
-    d1 = v.distancia_primera_vecina(posiciones, caja, HILOS)
+    d1 = v.distancia_primera_vecina(config.posiciones, config.caja, HILOS)
     t1 = time.perf_counter()
     tiempos["t_d1"] = t1 - t0
 
     # parámetros de orden
     t0 = time.perf_counter()
-    vecinos_psi = v.radio_kdtree(posiciones, caja, v.FACTOR_RC * d1, hilos=HILOS)
+    vecinos_psi = buscar_vecinos_psi(config, d1)
     t1 = time.perf_counter()
     tiempos["t_vecinos_psi"] = t1 - t0
 
@@ -68,7 +87,7 @@ def calcular_fila(config):
 
     # momentos de Hu
     t0 = time.perf_counter()
-    vecinos_parche = v.radio_kdtree(posiciones, caja, mh.RADIO_PARCHE * d1, hilos=HILOS)
+    vecinos_parche = buscar_vecinos_parche(config, d1)
     t1 = time.perf_counter()
     tiempos["t_vecinos_parche"] = t1 - t0
 

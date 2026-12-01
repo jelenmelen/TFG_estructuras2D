@@ -44,6 +44,17 @@ def test_con_las_vecinas_de_psi_hu_no_coincide(carpeta_datos):
     assert abs(equivocado["hu1_media"] - caracteristicas["hu1_media"]) > 0.01
 
 
+def test_cada_busqueda_usa_su_radio(carpeta_datos):
+    c = _frame_h(carpeta_datos)
+    d1 = v.distancia_primera_vecina(c.posiciones, c.caja)
+    vecinos_psi = mt.buscar_vecinos_psi(c, d1)
+    vecinos_parche = mt.buscar_vecinos_parche(c, d1)
+    esperado_psi = v.radio_kdtree(c.posiciones, c.caja, 1.3 * d1)
+    esperado_parche = v.radio_kdtree(c.posiciones, c.caja, 2.5 * d1)
+    np.testing.assert_array_equal(vecinos_psi.indices, esperado_psi.indices)
+    np.testing.assert_array_equal(vecinos_parche.indices, esperado_parche.indices)
+
+
 # ---------------------------------------------------------------------------------------
 #   COLUMNAS Y FILAS
 # ---------------------------------------------------------------------------------------
@@ -57,6 +68,12 @@ def test_las_26_columnas(carpeta_datos):
 
     caracteristicas, _ = mt.calcular_fila(_frame_h(carpeta_datos))
     assert list(caracteristicas) == nombres         # en el mismo orden
+
+
+def test_nombres_de_psi_y_hu():
+    assert len(mt.nombres_psi()) == 12
+    assert len(mt.nombres_hu()) == 14
+    assert mt.nombres_columnas() == mt.nombres_psi() + mt.nombres_hu()
 
 
 def test_generar_matriz_de_un_fichero_comprimido(carpeta_datos):

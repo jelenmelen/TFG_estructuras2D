@@ -73,7 +73,8 @@ al mover las partículas, rc se recalcula con el nuevo d1):
 - En el fluido ningún criterio destaca: cambian el 9,8 % con el radio y entre el 8 y el 11 %
   con nj fijas.
 
-**Pendiente:** decidir si las partículas con menos de 2 o 3 vecinas se excluyen del promedio.
+**Partículas con pocas vecinas** (respuesta del cotutor, 01/12/2026): no se excluyen del promedio. Se comenta
+como limitación.
 
 ## 2. Imagen del parche para los momentos de Hu (30/11/2026)
 
@@ -103,10 +104,10 @@ también se dibuja en su parche (está a distancia 0, menor que R).
   En las cinco clases, el peor valor con la ventana ampliada es 2,2 % (phi_7 en SIGMA).
 
 **Limitaciones:**
-- La ventana es distinta de la de la carta: hay que comunicarlo al cotutor.
+- La ventana es distinta de la de la carta. El cotutor la ha aprobado (01/12/2026).
 - R, P y σg son valores de partida: falta explorar R = 1,5; 2,5; 3,5 (por d1) y
   P = 16, 32, 64.
-- La Memoria de Seguimiento (v9) describe un histograma 2D suavizado: hay que
+- La Memoria de Seguimiento (v7) describe un histograma 2D suavizado: hay que
   actualizar ese apartado en la memoria final.
 
 **Para la memoria.** En φ5–φ7 el signo cambia con facilidad de una partícula a otra y por
@@ -191,11 +192,11 @@ resultado es otro. La comprobación que tiene solo detecta vecinas demasiado lej
   hay que cambiar Vecinos y todas las búsquedas.
 - B. Que resumir_hu busque las vecinas por dentro. Evita el error, pero ata momentos_hu a
   cKDTree y deja de ser compartido con la GPU.
-- C. Que matriz.py haga las dos búsquedas en un solo sitio, con los nombres vecinos_psi y
-  vecinos_parche.
+- C. Que matriz.py haga las dos búsquedas en un solo sitio.
 
-**Decisión: C.** No cambia lo que ya funciona, momentos_hu sigue siendo compartido y las dos
-búsquedas quedan en un único punto, que se comprueba con un test.
+**Decisión: C.** El único punto son las funciones buscar_vecinos_psi y buscar_vecinos_parche de
+matriz.py, que usan calcular_fila y los transformadores de scikit-learn (01/12/2026; matriz.csv sale
+idéntica). No cambia lo que ya funciona, momentos_hu sigue siendo compartido y se comprueba con un test.
 
 **Limitación.** Si se llama a imagenes_parche fuera de matriz.py, hay que pasarle las vecinas
 correctas (está en su docstring).
@@ -219,6 +220,63 @@ Una fila por frame (1133) y 33 columnas:
 
 N, la densidad, la caja y d1 no se usan como características, porque serían un atajo para el
 clasificador.
+
+El histograma de |psi6| no entra en esta matriz: va al conjunto ampliado (cotutor, 01/12/2026).
+
+
+## 8. Clasificación con scikit-learn (01/12/2026)
+
+**Decisión.**
+- Los transformadores no aprenden y dan exactamente lo mismo que matriz.csv (comparar_caminos.py: 0 valores
+  distintos). Los experimentos usan la matriz.
+- kNN, random forest, SVM (RBF) y perceptrón multicapa, con tres conjuntos: psi, Hu y psi + Hu.
+- Validación externa LeaveOneGroupOut por series (22 particiones): no depende de una semilla y siempre se entrena
+  con al menos 2 series de cada clase. Cada prueba tiene una sola clase, así que las métricas se calculan con las
+  1133 predicciones juntas, y aparte por serie.
+- Hiperparámetros con StratifiedGroupKFold(3) sobre las series de entrenamiento y exactitud balanceada. La
+  estandarización va dentro del Pipeline. En 6 de las 66 particiones internas falta una clase en la validación,
+  nunca en el entrenamiento.
+- Las rejillas (en clasificacion_parametros.json) se fijaron antes de ver los resultados. En un empate se queda la
+  primera combinación, y el orden no siempre va de más simple a más complejo (en SVM, gamma scale va antes que 0,01 y es
+  mayor). El MLP va sin early_stopping, que mezclaría frames de una misma serie. Semilla 0.
+- Sin pesos de clase en los resultados principales, para que los cuatro estén en las mismas condiciones (kNN y MLP
+  no tienen class_weight). Como la memoria menciona la ponderación, class_weight='balanced' en RF y SVM queda como
+  experimento complementario.
+
+**Resultados** (fallos de 1133; entre paréntesis, con 'balanced'):
+
+  | | psi | Hu | psi + Hu |
+  |---|---|---|---|
+  | kNN | 1 | 1 | 1 |
+  | Random forest | 0 (0) | 15 (1) | 0 (0) |
+  | SVM | 1 (0) | 1 (0) | 11 (6) |
+  | MLP | 1 | 1 | 1 |
+
+Ningún MLP llega a max_iter (0 de 1782 ajustes internos y 0 de 66 finales). Diferencias de un frame no
+permiten ordenar los clasificadores.
+
+**Limitaciones** (analizar_fallos.py):
+- Validación interna saturada: en SVM con psi + Hu hay entre 3 y 10 combinaciones de 12 empatadas en cada partición.
+  En FLUIDO-p5 empataron 10 y se eligió la primera (C = 0,1, gamma = 0,1), que falla 11 frames. No se cambia el
+  desempate, porque sería elegirlo mirando la prueba.
+- Extrapolación a presiones no vistas con Hu: los 12 frames de SQ-p10 que falla random forest salen del rango de SQ-p6
+  y SQ-p8 en 8 de las 14 columnas, hacia los valores de HEX. Son los 11 de T = 0,1 y la copia del último de
+  ellos que abre T = 0,15.
+- El frame 10 de H-p10-T0.25 está en la frontera con el fluido: psi6 global 0,38 (0,57 en H-p10 con T ≤ 0,2 y 0,03
+  en FLUIDO-p10 a T = 0,3) y 83,7 % de partículas con 5 vecinas. Está más desordenado, pero no es un fluido. Es el
+  único fallo de las 8 combinaciones con un fallo. Random forest con Hu falla 3 frames de ese fichero (7, 9 y 10),
+  pero como SIGMA.
+- Frames repetidos (simulaciones encadenadas): 79 parejas de frames casi iguales dentro de una misma serie (distancia
+  menor que 0,01 en las columnas estandarizadas): el último de un fichero y el primero del siguiente. En las clases
+  ordenadas es calentamiento encadenado (64 parejas) y en el fluido, enfriamiento (15). La validación por series lo cubre,
+  pero los 1133 frames no son independientes.
+- HEX-p50 arranca con la caja de p = 60: el frame 0 de HEX-p50-T0.1 y el de HEX-p60-T0.1 tienen la misma caja y
+  las mismas posiciones. Es la única pareja repetida entre series distintas, y entre clases no hay ninguna. Es una
+  fuga de un frame en cada una de las dos particiones; no se ve en los resultados, porque HEX se acierta siempre.
+- Solo hay 22 series (3 de SQ y 3 de FLUIDO) y una semilla.
+
+**Pendiente de confirmar con el cotutor:** la densidad de HEX-p40 (último frame, T = 0,1: 1,5656) es mayor que la de
+HEX-p50 (1,5215) y parecida a la de HEX-p60 (1,5641).
 
 
 ## Pendiente para el final de la parte de CPU
