@@ -18,6 +18,7 @@ Se guarda en resultados/cpu/:
 
 import csv
 import json
+import os
 from pathlib import Path
 
 import numpy as np
@@ -37,6 +38,8 @@ CARPETA_DATOS = RAIZ / "datos" / "HSSS_2D"
 CARPETA_SALIDA = RAIZ / "resultados" / "cpu"
 
 SEMILLA = 0
+# en Slurm, las CPU asignadas al trabajo; si no, todos los hilos
+PROCESOS = int(os.environ.get("SLURM_CPUS_PER_TASK", -1))
 SERIES_H = ("H-p10", "FLUIDO-p10")      # la del frame dudoso y el fluido de la misma presión
 COLUMNAS_PSI = ("psi4_media", "psi5_media", "psi6_media", "psi12_media", "psi4_global", "psi6_global", "psi12_global")
 TOLERANCIA_REPETIDOS = 0.01             # distancia entre filas estandarizadas
@@ -133,7 +136,8 @@ def analizar_svm(datos, serie, lineas):
     """Puntuación interna de cada combinación y fallos en la serie de prueba"""
     entrenamiento = np.flatnonzero(datos.series != serie)
     prueba = np.flatnonzero(datos.series == serie)
-    busqueda = cl.ajustar_particion(datos.X, datos.etiquetas, datos.series, entrenamiento, "svm", SEMILLA)
+    busqueda = cl.ajustar_particion(datos.X, datos.etiquetas, datos.series, entrenamiento, "svm", SEMILLA,
+                                    PROCESOS)
     resultados = busqueda.cv_results_
     puntuaciones = resultados["mean_test_exactitud_balanceada"]
     filas = []
@@ -161,7 +165,8 @@ def contar_empates(datos, lineas):
     filas = []
     for serie in np.unique(datos.series):
         entrenamiento = np.flatnonzero(datos.series != serie)
-        busqueda = cl.ajustar_particion(datos.X, datos.etiquetas, datos.series, entrenamiento, "svm", SEMILLA)
+        busqueda = cl.ajustar_particion(datos.X, datos.etiquetas, datos.series, entrenamiento, "svm", SEMILLA,
+                                        PROCESOS)
         rango = busqueda.cv_results_["rank_test_exactitud_balanceada"]
         filas.append({
             "serie": str(serie),

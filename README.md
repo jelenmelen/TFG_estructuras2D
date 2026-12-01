@@ -29,6 +29,8 @@ pip install -e .
 La versión en GPU usará CuPy (`requirements-gpu.txt`, CUDA 12.x).
 Solo hace falta en el clúster o en un ordenador con GPU NVIDIA.
 
+La configuración del clúster Ladón está en [docs/ENTORNO_LADON.md](docs/ENTORNO_LADON.md).
+
 ## Datos
 
 Los ficheros `.nc` no están en el repositorio. Hay que copiarlos en
@@ -48,6 +50,8 @@ python scripts/comparar_caminos.py   # transformadores frente a la matriz (unos 
 python scripts/clasificar.py         # clasificación por series (unos 8 minutos; --balanced: con pesos de clase)
 python scripts/analizar_fallos.py    # análisis de los fallos y de los frames repetidos
 ```
+
+En Ladón, la matriz y la clasificación se lanzan desde la raíz del proyecto con `sbatch slurm/cpu_matriz.slurm`.
 
 Las salidas se guardan en `resultados/`. Lo que depende de la versión va en
 `resultados/cpu/` (y más adelante en `resultados/gpu/`).
@@ -89,8 +93,12 @@ TFG_estructuras2D/
 │   ├── comparar_caminos.py         transformadores frente a la matriz
 │   ├── clasificar.py               clasificación y métricas
 │   └── analizar_fallos.py          análisis de los fallos y de los frames repetidos
+├── slurm/
+│   ├── cpu_matriz.slurm            matriz y clasificación en un nodo de CPU de Ladón
+│   └── salidas/                    salidas de los trabajos (no se suben al repositorio)
 ├── docs/
-│   └── DECISIONES.md               decisiones de diseño y su justificación
+│   ├── DECISIONES.md               decisiones de diseño y su justificación
+│   └── ENTORNO_LADON.md            configuración del clúster Ladón
 ├── datos/                          ficheros .nc (no se suben al repositorio)
 ├── resultados/                     salidas generadas (no se suben al repositorio)
 │   ├── analisis/                   g(r) y figuras de análisis

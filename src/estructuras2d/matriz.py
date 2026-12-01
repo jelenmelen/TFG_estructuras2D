@@ -206,6 +206,7 @@ def guardar_parametros(ruta, n_filas, t_lectura):
         "scipy": scipy.__version__,
         "cpu_modelo": _modelo_cpu(),
         "cpu_hilos_logicos": os.cpu_count(),
+        "SLURM_CPUS_PER_TASK": os.environ.get("SLURM_CPUS_PER_TASK"),
         "OMP_NUM_THREADS": os.environ.get("OMP_NUM_THREADS"),
         "OPENBLAS_NUM_THREADS": os.environ.get("OPENBLAS_NUM_THREADS"),
     }

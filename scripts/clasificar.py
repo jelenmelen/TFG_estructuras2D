@@ -38,7 +38,8 @@ RAIZ = Path(__file__).resolve().parents[1]
 CARPETA_SALIDA = RAIZ / "resultados" / "cpu"
 
 SEMILLA = 0
-PROCESOS = -1       # todos los hilos
+# en Slurm, las CPU asignadas al trabajo; si no, todos los hilos
+PROCESOS = int(os.environ.get("SLURM_CPUS_PER_TASK", -1))
 
 
 def anotar(filas, nombre, conjunto):
@@ -208,6 +209,8 @@ def guardar_parametros(ruta, clasificadores, pesos, n_frames, n_series):
         "scikit_learn": sklearn.__version__,
         "cpu_modelo": mt._modelo_cpu(),
         "cpu_hilos_logicos": os.cpu_count(),
+        "procesos": PROCESOS,
+        "SLURM_CPUS_PER_TASK": os.environ.get("SLURM_CPUS_PER_TASK"),
         "OMP_NUM_THREADS": os.environ.get("OMP_NUM_THREADS"),
         "OPENBLAS_NUM_THREADS": os.environ.get("OPENBLAS_NUM_THREADS"),
     }
