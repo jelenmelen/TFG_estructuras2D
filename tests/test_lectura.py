@@ -20,6 +20,13 @@ def test_fichero_comprimido_va_a_la_serie_de_partida():
     assert i.presion == 14.0             # pero su presión es la final
 
 
+def test_hex_p40_va_a_la_serie_hex_p60():
+    # HEX-p40 se simuló a p = 60: cambia la serie, pero la presión sigue siendo la del nombre
+    i = info_fichero("movie-l1.40-HEX-p40-T0.1.nc")
+    assert i.serie == "HEX-p60"
+    assert i.presion == 40.0
+
+
 def test_nombre_no_reconocido():
     with pytest.raises(ValueError):
         info_fichero("movie-l1.40-XX-p5-T0.1.nc")        # la clase XX no existe
@@ -27,7 +34,7 @@ def test_nombre_no_reconocido():
         info_fichero("otro_fichero.nc")
 
 
-def test_dataset_tiene_22_series_y_5_clases(carpeta_datos):
+def test_dataset_tiene_21_series_y_5_clases(carpeta_datos):
     # carpeta_datos viene de conftest.py; si no hay datos, el test se salta
     infos = listar_ficheros(carpeta_datos)
 
@@ -38,7 +45,7 @@ def test_dataset_tiene_22_series_y_5_clases(carpeta_datos):
         etiquetas.add(info.etiqueta)
 
     assert len(infos) == 103            # número de ficheros .nc
-    assert len(series) == 22
+    assert len(series) == 21           # HEX-p40 va con HEX-p60
     assert etiquetas == {"SQ", "HEX", "H", "SIGMA", "FLUIDO"}   # las 5 clases
 
 

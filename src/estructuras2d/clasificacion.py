@@ -2,14 +2,14 @@
 CLASIFICACIÓN CON SCIKIT-LEARN A PARTIR DE LA MATRIZ DE CARACTERÍSTICAS
 
 Cuatro clasificadores (kNN, random forest, SVM y perceptrón multicapa) y tres conjuntos de descriptores
-(solo psi, solo Hu y los dos).
+(solo psi, solo Hu y los dos)
 
 Validación agrupada por series:
     - externa: LeaveOneGroupOut. Cada serie se predice con un modelo entrenado con las demás
     - interna: StratifiedGroupKFold con las series de entrenamiento, para elegir los hiperparámetros
 La estandarización va dentro del Pipeline: se ajusta solo con los datos de entrenamiento de cada partición.
 
-Cada prueba tiene una sola clase, así que las métricas se calculan con las predicciones de todas las particiones juntas.
+Cada prueba tiene una sola clase, así que las métricas se calculan con las predicciones de todas las particiones juntas
 
 Se ejecuta en: CPU.
 """

@@ -97,9 +97,9 @@ def filas_confusion(confusion):
     return filas
 
 
-def tabla_resumen(resumenes, lineas):
-    """Métricas globales de cada combinación"""
-    lineas.append("Resumen global (predicciones de las 22 particiones juntas)")
+def tabla_resumen(resumenes, n_series, lineas):
+    """Métricas globales de cada combinación (una partición por serie)"""
+    lineas.append(f"Resumen global (predicciones de las {n_series} particiones juntas)")
     lineas.append(f"  {'clasificador':<14}  {'conjunto':<8}  {'exactitud':>9}  {'balanceada':>10}  {'F1 macro':>8}  "
                   f"{'media series':>12}  {'fallos':>6}  {'no conv.':>8}  {'internos':>8}  {'tiempo (s)':>10}")
     for r in resumenes:
@@ -273,11 +273,12 @@ def main():
     mt.guardar_csv(CARPETA_SALIDA / f"{prefijo}_hiperparametros.csv", hiperparametros)
     mt.guardar_csv(CARPETA_SALIDA / f"{prefijo}_confusion.csv", tablas_confusion)
     dibujar_confusion(confusiones, clasificadores, CARPETA_SALIDA / f"{prefijo}_confusion.png")
+    n_series = len(np.unique(datos.series))
     guardar_parametros(CARPETA_SALIDA / f"{prefijo}_parametros.json", clasificadores, pesos, len(datos.etiquetas),
-                       len(np.unique(datos.series)))
+                       n_series)
 
     lineas = []
-    tabla_resumen(resumenes, lineas)
+    tabla_resumen(resumenes, n_series, lineas)
     tabla_clases(clases, lineas)
     tabla_series(series, lineas)
     tabla_confusion(confusiones, lineas)

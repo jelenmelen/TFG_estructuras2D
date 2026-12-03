@@ -9,7 +9,7 @@ from estructuras2d import matriz as mt
 SERIES = {
     "FLUIDO-p10": 55, "FLUIDO-p5": 77, "FLUIDO-p8": 66,
     "H-p10": 44, "H-p12": 77, "H-p16": 22, "H-p20": 11, "H-p8": 22,
-    "HEX-p100": 99, "HEX-p40": 99, "HEX-p50": 99, "HEX-p60": 99, "HEX-p80": 99,
+    "HEX-p100": 99, "HEX-p50": 99, "HEX-p60": 198, "HEX-p80": 99,     # HEX-p40 va con HEX-p60
     "SIGMA-p10": 33, "SIGMA-p12": 44, "SIGMA-p14": 33, "SIGMA-p16": 33, "SIGMA-p18": 22, "SIGMA-p20": 11,
     "SQ-p10": 33, "SQ-p6": 22, "SQ-p8": 33,
 }
@@ -107,7 +107,7 @@ def test_particiones_con_las_series_reales():
             assert set(y[ajuste]) == set(cl.ETIQUETAS)      # siempre se entrena con las 5 clases
             if set(y[validacion]) != set(cl.ETIQUETAS):
                 n_sin_alguna_clase += 1
-    assert n_externas == 22
+    assert n_externas == 21
     assert n_sin_alguna_clase == 6      # quedan 2 series de SQ o FLUIDO para 3 particiones
 
 

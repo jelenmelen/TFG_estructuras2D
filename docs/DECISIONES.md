@@ -241,11 +241,11 @@ El histograma de |psi6| no entra en esta matriz: va al conjunto ampliado (cotuto
 - Los transformadores no aprenden y dan exactamente lo mismo que matriz.csv (comparar_caminos.py: 0 valores
   distintos). Los experimentos usan la matriz.
 - kNN, random forest, SVM (RBF) y perceptrón multicapa, con tres conjuntos: psi, Hu y psi + Hu.
-- Validación externa LeaveOneGroupOut por series (22 particiones): no depende de una semilla y siempre se entrena
-  con al menos 2 series de cada clase. Cada prueba tiene una sola clase, así que las métricas se calculan con las
-  1133 predicciones juntas, y aparte por serie.
+- Validación externa LeaveOneGroupOut por series (21 particiones; HEX-p40 va con HEX-p60, ver abajo): no depende de una
+  semilla y siempre se entrena con al menos 2 series de cada clase. Cada prueba tiene una sola clase, así que las
+  métricas se calculan con las 1133 predicciones juntas, y aparte por serie.
 - Hiperparámetros con StratifiedGroupKFold(3) sobre las series de entrenamiento y exactitud balanceada. La
-  estandarización va dentro del Pipeline. En 6 de las 66 particiones internas falta una clase en la validación,
+  estandarización va dentro del Pipeline. En 6 de las 63 particiones internas falta una clase en la validación,
   nunca en el entrenamiento.
 - Las rejillas (en clasificacion_parametros.json) se fijaron antes de ver los resultados. En un empate se queda la
   primera combinación, y el orden no siempre va de más simple a más complejo (en SVM, gamma scale va antes que 0,01 y es
@@ -263,7 +263,7 @@ El histograma de |psi6| no entra en esta matriz: va al conjunto ampliado (cotuto
   | SVM | 1 (0) | 1 (0) | 11 (6) |
   | MLP | 1 | 1 | 1 |
 
-Ningún MLP llega a max_iter (0 de 1782 ajustes internos y 0 de 66 finales). Diferencias de un frame no
+Ningún MLP llega a max_iter (0 de 1701 ajustes internos y 0 de 63 finales). Diferencias de un frame no
 permiten ordenar los clasificadores.
 
 **Limitaciones** (analizar_fallos.py):
@@ -281,13 +281,26 @@ permiten ordenar los clasificadores.
   menor que 0,01 en las columnas estandarizadas): el último de un fichero y el primero del siguiente. En las clases
   ordenadas es calentamiento encadenado (64 parejas) y en el fluido, enfriamiento (15). La validación por series lo cubre,
   pero los 1133 frames no son independientes.
-- HEX-p50 arranca con la caja de p = 60: el frame 0 de HEX-p50-T0.1 y el de HEX-p60-T0.1 tienen la misma caja y
-  las mismas posiciones. Es la única pareja repetida entre series distintas, y entre clases no hay ninguna. Es una
-  fuga de un frame en cada una de las dos particiones; no se ve en los resultados, porque HEX se acierta siempre.
-- Solo hay 22 series (3 de SQ y 3 de FLUIDO) y una semilla.
+- HEX-p50 arranca con la caja de p = 60: el frame 0 de HEX-p50-T0.1 es idéntico al de HEX-p60-T0.1 (misma caja y mismas
+  posiciones, densidad 1,5649), sin equilibrar. Desde el frame 1 la caja se expande y se equilibra en p = 50 (densidad
+  ~1,522). Es la única pareja repetida entre series distintas, y entre clases no hay ninguna: 1 de los 99 frames de
+  HEX-p50, una fuga de un frame en cada una de las dos particiones. No se ve en los resultados, porque HEX se acierta
+  siempre, y se deja como está (cotutor, 03/12/2026).
+- Solo hay 21 series (3 de SQ, 3 de FLUIDO y 4 de HEX) y una semilla.
 
-**Pendiente de confirmar con el cotutor:** la densidad de HEX-p40 (último frame, T = 0,1: 1,5656) es mayor que la de
-HEX-p50 (1,5215) y parecida a la de HEX-p60 (1,5641).
+**HEX-p40 se simuló a p = 60** (comprobación del grupo del cotutor, 03/12/2026):
+- Densidad: la de HEX-p40 coincide con la de HEX-p60 en las 9 temperaturas (de 1,565 a 1,549). En las demás series HEX
+  crece con la presión como debe (p = 50, 60, 80 y 100: 1,522, 1,565, 1,634 y 1,690 a T = 0,1), y también en FLUIDO, SQ,
+  H y SIGMA.
+- Causa: error de etiquetado en la simulación original. No son ficheros duplicados: las trayectorias son distintas.
+- Qué se ha hecho: la matriz no se recalcula (son cristales HEX válidos y las características son intensivas). HEX-p40
+  pasa a la serie HEX-p60 en info_fichero (SERIES_CORREGIDAS en lectura.py), para que sus frames no se repartan entre
+  entrenamiento y prueba. La presión sigue siendo la del nombre del fichero (40); la corrección se explica en un
+  comentario. Al volver a generar matriz.csv, las 26 características salen idénticas como texto y solo cambia la serie
+  de las 99 filas de HEX-p40.
+- Efecto en la clasificación (22 series frente a 21; resultados con 22 en resultados/cpu/22_series/): las 1133
+  predicciones de cada una de las 18 combinaciones (12 sin pesos y 6 con 'balanced') son idénticas, y por tanto la
+  exactitud balanceada y los fallos de la tabla de arriba también. analizar_fallos.py da lo mismo.
 
 
 ## Pendiente para el final de la parte de CPU

@@ -34,6 +34,11 @@ _PATRON = re.compile(
     r"-T(?P<T>[\d.]+)\.nc$"                                         # -T0.1.nc
 )
 
+# Series mal etiquetadas en la simulación original. HEX-p40 se simuló en realidad a p = 60: su densidad
+# coincide con la de HEX-p60 en las 9 temperaturas (cotutor, 03/12/2026; ver docs/DECISIONES.md, apartado 8).
+# Solo cambia la serie, para no repartirlas entre entrenamiento y prueba; la presión sigue siendo la del nombre
+SERIES_CORREGIDAS = {"HEX-p40": "HEX-p60"}
+
 
 @dataclass
 class InfoFichero:
@@ -59,8 +64,8 @@ class Configuracion:
 
 def info_fichero(ruta):
     """Extrae la información del nombre del fichero. La serie es "<etiqueta>-p<presión inicial>".
-       Así, los ficheros H-p12 -> H-p14 caen en la serie H-p12, porque parten de su configuración
-       (en total 22 series)"""
+       Así, los ficheros H-p12 -> H-p14 caen en la serie H-p12, porque parten de su configuración.
+       HEX-p40 va a la serie HEX-p60, porque se simuló a p = 60 (SERIES_CORREGIDAS). En total 21 series"""
     ruta = Path(ruta)
     m = _PATRON.match(ruta.name)    # ruta.name es el nombre del fichero, sin las carpetas
     if m is None:
@@ -70,12 +75,15 @@ def info_fichero(ruta):
     etiqueta = CLASES[m["clase"]]       # SQ, HEX, H, SIGMA o FLUIDO
     p_inicial = float(m["p"])           # presión inicial
     p_final = float(m["p_final"]) if m["p_final"] else p_inicial  # si no se comprime, p_final = p_inicial
+    serie = f"{etiqueta}-p{m['p']}"
+    if serie in SERIES_CORREGIDAS:
+        serie = SERIES_CORREGIDAS[serie]
     return InfoFichero(
         ruta=ruta,
         etiqueta=etiqueta,
         presion=p_final,
         temperatura=float(m["T"]),
-        serie=f"{etiqueta}-p{m['p']}",
+        serie=serie,
     )
 
 
@@ -112,9 +120,9 @@ def leer_frames(ruta, frames=None):
     for f in frames:
         caja = datos["cell_lengths"][f, :2].astype(np.float64)    # (Lx, Ly)
         origen = datos["cell_origin"][f, :2].astype(np.float64)   # la caja no empieza en 0, sino aquí
-        pos = coordenadas[f, :, :2].astype(np.float64)            # x, y de todas las partículas
+        pos = coordenadas[f, :, :2].astype(np.float64)            # x, y (2D) de todas las partículas
 
-        pos = pos - origen                       # la caja pasa a empezar en 0
+        pos = pos - origen                       # la caja pasa a empezar en 0 (en LAMMPS no empieza en 0)
         orden = np.argsort(datos["id"][f])       # en este dataset ya vienen ordenadas, pero LAMMPS no lo garantiza
         pos = pos[orden]                         # se ordenan por id: la partícula i es la misma en todos los frames
         pos = envolver(pos, caja)                # todas dentro de la caja [0, Lx) x [0, Ly)
