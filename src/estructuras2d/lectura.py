@@ -58,7 +58,7 @@ class Configuracion:
 
     @property
     def n_particulas(self):
-        """Número de partículas"""
+        """Número de partículas, número de filas del array posiciones"""
         return self.posiciones.shape[0]
 
 

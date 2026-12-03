@@ -12,13 +12,26 @@ Guarda el resumen en:   resultados/inventario_resumen.txt
 import csv
 from pathlib import Path
 
-from estructuras2d.lectura import leer_frames, listar_ficheros
+from estructuras2d.lectura import SERIES_CORREGIDAS, leer_frames, listar_ficheros
 
 
 RAIZ = Path(__file__).resolve().parents[1]
 CARPETA_DATOS = RAIZ / "datos" / "HSSS_2D"
 SALIDA = RAIZ / "resultados" / "inventario.csv"
 SALIDA_RESUMEN = RAIZ / "resultados" / "inventario_resumen.txt"
+
+
+def nota_series_corregidas(lineas):
+    """Añade una nota con las series de SERIES_CORREGIDAS (nada si está vacío)
+        La presión real sale del nombre de la serie de destino, p. ej. HEX-p60 -> p = 60"""
+    if not SERIES_CORREGIDAS:
+        return
+    lineas.append("Series corregidas (SERIES_CORREGIDAS en lectura.py, ver docs/DECISIONES.md, apartado 8):")
+    for origen, destino in SERIES_CORREGIDAS.items():
+        presion_real = destino.split("-p")[-1]
+        lineas.append(f"  {origen} -> {destino}: se simuló en realidad a p = {presion_real}; "
+                      f"la presión sigue siendo la del nombre")
+    lineas.append("")
 
 
 def main():
@@ -69,6 +82,7 @@ def main():
         lineas.append(f"  {etiqueta:7} ficheros={r['ficheros']:3} frames={r['frames']:5} "
                       f"series={len(r['series'])} ({series})")
     lineas.append("")
+    nota_series_corregidas(lineas)
     lineas.append(f"Total: {len(filas)} ficheros, {total_frames} frames, {len(todas_series)} series")
 
     texto = "\n".join(lineas)
