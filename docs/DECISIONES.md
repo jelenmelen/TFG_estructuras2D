@@ -9,7 +9,8 @@ para recogerlas después en la memoria final.
 relativo rc = 1,3 · d1 (d1 = distancia media a la vecina más próxima en cada frame),
 en lugar de un número fijo de vecinas.
 
-**Justificación** (medido en el último frame de los 103 ficheros):
+**Justificación** (medido en el último frame de los 103 ficheros; tabla y cifras del fluido generadas con
+scripts/validar_vecinas.py, en resultados/analisis/validar_vecinas.txt):
 - Da automáticamente el número de vecinas correcto en cada estructura cristalina,
   sin tener que fijarlo de antemano:
 
@@ -93,7 +94,7 @@ también se dibuja en su parche (está a distancia 0, menor que R).
   invariantes a rotación. No mejora al aumentar P a 64.
 
   Error relativo mediano por partícula al girar el parche 0,4 rad (P = 32, último frame
-  de H-p8-T0.1):
+  de H-p8-T0.1; generado con scripts/validar_hu.py, en resultados/analisis/validar_hu.txt):
 
   | Imagen | phi_1 | phi_2 | phi_3 | phi_4 | phi_5 a phi_7 |
   |---|---|---|---|---|---|
@@ -122,9 +123,12 @@ eso su desviación es grande.
 - Los momentos centrales µ se calculan de forma directa, con las coordenadas ya centradas
   en el centroide, y no a partir de los momentos sin centrar.
 
-**Justificación** (un frame por clase, mismos parches, ventana ampliada):
+**Justificación** (último frame de un fichero por clase, los de tests/test_parametros_orden.py; mismos parches,
+ventana ampliada; tabla y cifras generadas con scripts/validar_hu.py, en resultados/analisis/validar_hu.txt. Los
+momentos sin centrar se calculan con una función del script que es la alternativa descartada). Las cifras son las
+del script, que es la referencia: las del prototipo eran 0,015 (diferencia de las medias) y 0,3 % (sin centrar).
 - |φ5| es del orden de 4e-15 en HEX y 3e-13 en SQ. No es redondeo: el error de float64
-  frente a longdouble es de unos 3e-27 en HEX. Con ε = 1e-30 no se recorta ningún valor del
+  frente a longdouble es de unos 3e-27 en HEX (mediana; el percentil 99 es 6e-26). Con ε = 1e-30 no se recorta ningún valor del
   conjunto medido (el menor |φ| es 1e-21) y ε también se puede representar en float32.
 - Error absoluto de float32 frente a float64 (percentil 99, momentos centrales directos y
   posiciones en float32):
@@ -137,15 +141,15 @@ eso su desviación es grande.
   | HEX | error de float32 | 3e-10 | 6e-11 | 4e-17 | 2e-13 | 4e-17 |
 
 - Las características (media y desviación) de float32 y float64 se diferencian como mucho
-  en 0,015 y 0,0026. La diferencia viene de las pocas partículas que cambian de signo
+  en 0,013 y 0,0026. La diferencia viene de las pocas partículas que cambian de signo
   (0,05 % como mucho con el cálculo directo), porque ahí el logaritmo salta.
-- Con los momentos sin centrar, el error de float32 es bastante mayor (hasta 0,3 % de
+- Con los momentos sin centrar, el error de float32 es bastante mayor (hasta 0,26 % de
   partículas cambian de signo). Importa para la versión en GPU.
 
 **Limitaciones:**
 - En redes perfectas φ3–φ7 son solo redondeo, en cualquier precisión: ahí no tiene sentido
   comparar el logaritmo.
-- Al girar el parche, entre el 0 y el 1,14 % de las partículas cambian de signo en φ5–φ7.
+- Al girar el parche (0,4, 0,8 y 1,3 rad), entre el 0 y el 1,14 % de las partículas cambian de signo en φ5–φ7.
   Por eso el test de rotación de φ5–φ7 no compara partícula a partícula.
 - El signo de φ7 es el contrario al de skimage con la misma imagen, porque skimage usa
   (fila, columna) y aquí se usa (x, y). Se comprueba trasponiendo la imagen en el test.
@@ -301,10 +305,3 @@ permiten ordenar los clasificadores.
 - Efecto en la clasificación (22 series frente a 21; resultados con 22 en resultados/cpu/22_series/): las 1133
   predicciones de cada una de las 18 combinaciones (12 sin pesos y 6 con 'balanced') son idénticas, y por tanto la
   exactitud balanceada y los fallos de la tabla de arriba también. analizar_fallos.py da lo mismo.
-
-
-## Pendiente para el final de la parte de CPU
-
-- Scripts que generen las tablas de las decisiones 1 (vecinas por clase en el último frame), 2 (errores
-  al girar) y 3 (float32, float64 y longdouble), que salieron de prototipos. Por ejemplo
-  scripts/validar_hu.py. Así la memoria es reproducible.

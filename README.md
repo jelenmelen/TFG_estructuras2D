@@ -49,6 +49,8 @@ python scripts/ver_matriz.py         # figuras de la matriz
 python scripts/comparar_caminos.py   # transformadores frente a la matriz (unos 4 minutos)
 python scripts/clasificar.py         # clasificación por series (unos 8 minutos; --balanced: con pesos de clase)
 python scripts/analizar_fallos.py    # análisis de los fallos y de los frames repetidos
+python scripts/validar_vecinas.py    # vecinas por clase en el último frame (decisión 1)
+python scripts/validar_hu.py         # giro del parche y precisión de los momentos de Hu (decisiones 2 y 3)
 ```
 
 En Ladón, la matriz y la clasificación se lanzan desde la raíz del proyecto con `sbatch slurm/cpu_matriz.slurm`.
@@ -92,7 +94,9 @@ TFG_estructuras2D/
 │   ├── ver_matriz.py               figuras de la matriz por clase
 │   ├── comparar_caminos.py         transformadores frente a la matriz
 │   ├── clasificar.py               clasificación y métricas
-│   └── analizar_fallos.py          análisis de los fallos y de los frames repetidos
+│   ├── analizar_fallos.py          análisis de los fallos y de los frames repetidos
+│   ├── validar_vecinas.py          vecinas por clase con el radio de corte (decisión 1)
+│   └── validar_hu.py               giro del parche y precisión de Hu (decisiones 2 y 3)
 ├── slurm/
 │   ├── cpu_matriz.slurm            matriz y clasificación en un nodo de CPU de Ladón
 │   └── salidas/                    salidas de los trabajos (no se suben al repositorio)
@@ -101,7 +105,7 @@ TFG_estructuras2D/
 │   └── ENTORNO_LADON.md            configuración del clúster Ladón
 ├── datos/                          ficheros .nc (no se suben al repositorio)
 ├── resultados/                     salidas generadas (no se suben al repositorio)
-│   ├── analisis/                   g(r) y figuras de análisis
+│   ├── analisis/                   g(r), figuras de análisis y tablas de las decisiones 1 a 3
 │   └── cpu/                        lo que depende de la versión en CPU
 ├── pyproject.toml                  configuración del paquete y de pytest
 ├── requirements.txt                dependencias de la versión en CPU
