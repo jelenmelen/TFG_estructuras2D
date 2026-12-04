@@ -6,8 +6,8 @@ La separación se mide con la matriz completa, sin ningún clasificador: es solo
     - separación de dos clases: |diferencia de medias| / raíz(suma de varianzas). Se da la menor de las 10 parejas,
       y de qué pareja es: la peor separada
 
-USO (desde la carpeta raíz, después de generar_matriz.py):    python scripts/ver_matriz.py
-Se guarda en resultados/analisis/:
+USO (desde la carpeta raíz, después de generar_matriz.py):    python scripts/matriz/ver_matriz.py
+Se guarda en resultados/matriz/analisis/:
     ver_matriz_dispersion.png      parejas de características, con un punto por frame
     ver_matriz_separacion.png      cada característica, por clase
     ver_matriz_separacion.csv      eta2 y peor pareja de cada característica
@@ -25,9 +25,9 @@ from estructuras2d import clasificacion as cl
 from estructuras2d import matriz as mt
 
 
-RAIZ = Path(__file__).resolve().parents[1]
-RUTA_MATRIZ = RAIZ / "resultados" / "cpu" / "matriz.csv"
-CARPETA_SALIDA = RAIZ / "resultados" / "analisis"
+RAIZ = Path(__file__).resolve().parents[2]
+RUTA_MATRIZ = RAIZ / "resultados" / "matriz" / "cpu" / "matriz.csv"
+CARPETA_SALIDA = RAIZ / "resultados" / "matriz" / "analisis"
 
 # un color y un marcador por clase, para que no dependa solo del color
 COLORES = {"FLUIDO": "#257de0", "SQ": "#f47230", "H": "#00b894", "SIGMA": "#6a4ce2", "HEX": "#ec4647"}

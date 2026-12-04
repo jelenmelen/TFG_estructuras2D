@@ -19,4 +19,4 @@ set -e
 cd ~/TFG_estructuras2D
 
 nvidia-smi
-python scripts/comprobar_entorno_gpu.py
+python scripts/entorno/comprobar_entorno_gpu.py

@@ -5,8 +5,8 @@ decisión 1 de docs/DECISIONES.md
 Por clase se cuentan todas las partículas juntas: media, mínimo y máximo de vecinas, % con el número esperado
 (SQ 4, H y SIGMA 5, HEX 6) y % de partículas con 0, 1, ..., N_MAX vecinas.
 
-USO (desde la carpeta raíz):    python scripts/validar_vecinas.py
-Se guarda en resultados/analisis/:
+USO (desde la carpeta raíz):    python scripts/validacion/validar_vecinas.py
+Se guarda en resultados/validacion/:
     validar_vecinas.txt    tablas (lo que se imprime)
     validar_vecinas.csv    una fila por fichero
 """
@@ -21,9 +21,9 @@ from estructuras2d import vecinos as v
 from estructuras2d.lectura import CLASES, leer_frames, listar_ficheros
 
 
-RAIZ = Path(__file__).resolve().parents[1]
+RAIZ = Path(__file__).resolve().parents[2]
 CARPETA_DATOS = RAIZ / "datos" / "HSSS_2D"
-CARPETA_SALIDA = RAIZ / "resultados" / "analisis"
+CARPETA_SALIDA = RAIZ / "resultados" / "validacion"
 
 N_MAX = 8       # el histograma llega hasta N_MAX vecinas
 

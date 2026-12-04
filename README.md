@@ -39,24 +39,24 @@ Los ficheros `.nc` no están en el repositorio. Hay que copiarlos en
 ## Uso
 
 ```bash
-pytest                               # pruebas (las que usan los datos se saltan si no están)
-python scripts/explorar_dataset.py   # inventario del conjunto de datos
-python scripts/dibujar_redes.py      # figura de las redes de prueba
-python scripts/psi_un_frame.py       # psi_k por clase y tiempos de la búsqueda de vecinas
-python scripts/generar_matriz.py     # matriz de características (unos 2 minutos)
-python scripts/g_r.py                # g(r) y comparación de criterios (unos 3 minutos)
-python scripts/ver_matriz.py         # figuras de la matriz
-python scripts/comparar_caminos.py   # transformadores frente a la matriz (unos 4 minutos)
-python scripts/clasificar.py         # clasificación por series (unos 8 minutos; --balanced: con pesos de clase)
-python scripts/analizar_fallos.py    # análisis de los fallos y de los frames repetidos
-python scripts/validar_vecinas.py    # vecinas por clase en el último frame (decisión 1)
-python scripts/validar_hu.py         # giro del parche y precisión de los momentos de Hu (decisiones 2 y 3)
+pytest                                            # pruebas (las que usan los datos se saltan si no están)
+python scripts/datos/explorar_dataset.py          # inventario del conjunto de datos
+python scripts/datos/dibujar_redes.py             # figura de las redes de prueba
+python scripts/validacion/g_r.py                  # g(r) y comparación de criterios (unos 3 minutos)
+python scripts/validacion/validar_vecinas.py      # vecinas por clase en el último frame (decisión 1)
+python scripts/validacion/validar_hu.py           # giro del parche y precisión de los momentos de Hu (decisiones 2 y 3)
+python scripts/matriz/generar_matriz.py           # matriz de características (unos 2 minutos)
+python scripts/matriz/ver_matriz.py               # figuras de la matriz
+python scripts/matriz/comparar_caminos.py         # transformadores frente a la matriz (unos 4 minutos)
+python scripts/clasificacion/clasificar.py        # clasificación por series (unos 8 minutos; --balanced: con pesos de clase)
+python scripts/clasificacion/analizar_fallos.py   # análisis de los fallos y de los frames repetidos
+python scripts/tiempos/psi_un_frame.py            # psi_k por clase y tiempos de la búsqueda de vecinas
 ```
 
 En Ladón, la matriz y la clasificación se lanzan desde la raíz del proyecto con `sbatch slurm/cpu_matriz.slurm`.
 
-Las salidas se guardan en `resultados/`. Lo que depende de la versión va en
-`resultados/cpu/` (y más adelante en `resultados/gpu/`).
+Los scripts y las salidas se organizan por etapa: cada script de `scripts/<etapa>/` escribe en
+`resultados/<etapa>/`. Solo la matriz se separa en `resultados/matriz/cpu/` y `resultados/matriz/gpu/`.
 
 ## Estructura
 
@@ -86,18 +86,24 @@ TFG_estructuras2D/
 │   ├── test_transformadores.py     transformadores
 │   └── test_clasificacion.py       validación por series y métricas
 ├── scripts/
-│   ├── explorar_dataset.py         inventario del conjunto de datos
-│   ├── dibujar_redes.py            figura de las redes de prueba
-│   ├── psi_un_frame.py             psi_k por clase y tiempos de la búsqueda de vecinas
-│   ├── generar_matriz.py           matriz de características, tiempos y parámetros
-│   ├── g_r.py                      g(r) por clase y comparación de criterios
-│   ├── ver_matriz.py               figuras de la matriz por clase
-│   ├── comparar_caminos.py         transformadores frente a la matriz
-│   ├── clasificar.py               clasificación y métricas
-│   ├── analizar_fallos.py          análisis de los fallos y de los frames repetidos
-│   ├── validar_vecinas.py          vecinas por clase con el radio de corte (decisión 1)
-│   ├── validar_hu.py               giro del parche y precisión de Hu (decisiones 2 y 3)
-│   └── comprobar_entorno_gpu.py    comprueba el entorno de GPU (CuPy, matmul y RawKernel)
+│   ├── datos/
+│   │   ├── explorar_dataset.py     inventario del conjunto de datos
+│   │   └── dibujar_redes.py        figura de las redes de prueba
+│   ├── validacion/
+│   │   ├── g_r.py                  g(r) por clase y comparación de criterios
+│   │   ├── validar_vecinas.py      vecinas por clase con el radio de corte (decisión 1)
+│   │   └── validar_hu.py           giro del parche y precisión de Hu (decisiones 2 y 3)
+│   ├── matriz/
+│   │   ├── generar_matriz.py       matriz de características, tiempos y parámetros
+│   │   ├── ver_matriz.py           figuras de la matriz por clase
+│   │   └── comparar_caminos.py     transformadores frente a la matriz
+│   ├── clasificacion/
+│   │   ├── clasificar.py           clasificación y métricas
+│   │   └── analizar_fallos.py      análisis de los fallos y de los frames repetidos
+│   ├── tiempos/
+│   │   └── psi_un_frame.py         psi_k por clase y tiempos de la búsqueda de vecinas
+│   └── entorno/
+│       └── comprobar_entorno_gpu.py  comprueba el entorno de GPU (CuPy, matmul y RawKernel)
 ├── slurm/
 │   ├── cpu_matriz.slurm            matriz y clasificación en un nodo de CPU de Ladón
 │   ├── comprobar_entorno_gpu.slurm comprobación del entorno en un nodo de GPU de Ladón
@@ -107,8 +113,17 @@ TFG_estructuras2D/
 │   └── ENTORNO_LADON.md            configuración del clúster Ladón
 ├── datos/                          ficheros .nc (no se suben al repositorio)
 ├── resultados/                     salidas generadas (no se suben al repositorio)
-│   ├── analisis/                   g(r), figuras de análisis y tablas de las decisiones 1 a 3
-│   └── cpu/                        lo que depende de la versión en CPU
+│   ├── datos/                      inventario
+│   ├── validacion/                 g(r), redes y tablas de las decisiones 1 a 3
+│   ├── matriz/
+│   │   ├── cpu/                    matriz, tiempos y parámetros en CPU
+│   │   ├── gpu/                    lo mismo en GPU
+│   │   └── analisis/               figuras de la matriz y comparación de caminos
+│   ├── clasificacion/
+│   │   ├── sin_pesos/              resultados principales
+│   │   ├── balanced/               con class_weight='balanced'
+│   │   └── fallos/                 análisis de los fallos
+│   └── tiempos/                    psi en un frame y tiempos de la búsqueda de vecinas
 ├── pyproject.toml                  configuración del paquete y de pytest
 ├── requirements.txt                dependencias de la versión en CPU
 └── requirements-gpu.txt            dependencias de la GPU (clúster)

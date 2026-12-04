@@ -4,9 +4,9 @@ INVENTARIO DEL CONJUNTO DE DATOS
 Para cada fichero .nc muestra su clase, presión, temperatura, serie, número de frames y número de partículas,
 y al final un resumen por clase.
 
-USO (desde la carpeta raíz):    python scripts/explorar_dataset.py
-Guarda la tabla en:     resultados/inventario.csv
-Guarda el resumen en:   resultados/inventario_resumen.txt
+USO (desde la carpeta raíz):    python scripts/datos/explorar_dataset.py
+Guarda la tabla en:     resultados/datos/inventario.csv
+Guarda el resumen en:   resultados/datos/inventario_resumen.txt
 """
 
 import csv
@@ -15,10 +15,10 @@ from pathlib import Path
 from estructuras2d.lectura import SERIES_CORREGIDAS, leer_frames, listar_ficheros
 
 
-RAIZ = Path(__file__).resolve().parents[1]
+RAIZ = Path(__file__).resolve().parents[2]
 CARPETA_DATOS = RAIZ / "datos" / "HSSS_2D"
-SALIDA = RAIZ / "resultados" / "inventario.csv"
-SALIDA_RESUMEN = RAIZ / "resultados" / "inventario_resumen.txt"
+SALIDA = RAIZ / "resultados" / "datos" / "inventario.csv"
+SALIDA_RESUMEN = RAIZ / "resultados" / "datos" / "inventario_resumen.txt"
 
 
 def nota_series_corregidas(lineas):
@@ -54,7 +54,7 @@ def main():
               f"frames={fila['n_frames']:3} N={fila['n_particulas']}")
 
     # guardar la tabla
-    SALIDA.parent.mkdir(exist_ok=True)
+    SALIDA.parent.mkdir(parents=True, exist_ok=True)
     with open(SALIDA, "w", newline="", encoding="utf-8") as f:
         escritor = csv.DictWriter(f, fieldnames=list(filas[0].keys()))
         escritor.writeheader()

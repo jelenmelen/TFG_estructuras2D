@@ -4,8 +4,8 @@ Comprueba que los transformadores de scikit-learn dan lo mismo que la matriz pre
 1. Las 26 columnas de los 1133 frames, calculadas con los transformadores, frente a matriz.csv
 2. Un Pipeline que recibe configuraciones frente a otro que recibe la matriz, dejando fuera una serie de cada clase
 
-USO (desde la carpeta raíz, después de generar_matriz.py):    python scripts/comparar_caminos.py
-Se guarda en resultados/cpu/comparar_caminos.txt
+USO (desde la carpeta raíz, después de generar_matriz.py):    python scripts/matriz/comparar_caminos.py
+Se guarda en resultados/matriz/analisis/comparar_caminos.txt
 """
 
 import csv
@@ -21,9 +21,10 @@ from estructuras2d.lectura import CLASES, leer_frames, listar_ficheros
 from estructuras2d.transformadores import crear_union
 
 
-RAIZ = Path(__file__).resolve().parents[1]
+RAIZ = Path(__file__).resolve().parents[2]
 CARPETA_DATOS = RAIZ / "datos" / "HSSS_2D"
-CARPETA_SALIDA = RAIZ / "resultados" / "cpu"
+RUTA_MATRIZ = RAIZ / "resultados" / "matriz" / "cpu" / "matriz.csv"
+CARPETA_SALIDA = RAIZ / "resultados" / "matriz" / "analisis"
 
 N_VECINOS = 5       # del clasificador kNN
 TOLERANCIA = 1e-12  # relativa
@@ -105,7 +106,7 @@ def comparar_pipelines(configs, matriz, etiquetas, series, lineas):
 def main():
     """Hace las dos comparaciones y guarda el resultado"""
     configs, claves, etiquetas, series = leer_configuraciones()
-    matriz, claves_matriz = leer_caracteristicas(CARPETA_SALIDA / "matriz.csv")
+    matriz, claves_matriz = leer_caracteristicas(RUTA_MATRIZ)
     if claves != claves_matriz:
         raise ValueError("Los frames de matriz.csv no son los de la carpeta de datos, o no están en el mismo orden")
 
@@ -129,6 +130,7 @@ def main():
 
     texto = "\n".join(lineas)
     print(texto)
+    CARPETA_SALIDA.mkdir(parents=True, exist_ok=True)
     (CARPETA_SALIDA / "comparar_caminos.txt").write_text(texto + "\n", encoding="utf-8")
     print(f"\nGuardado en {CARPETA_SALIDA}")
 

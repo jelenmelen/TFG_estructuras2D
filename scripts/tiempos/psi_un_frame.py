@@ -7,8 +7,8 @@ Se calcula:
     2. lo mismo con un número fijo de vecinas (4, 5 y 6), para comparar criterios
     3. el tiempo de cada método de búsqueda de vecinos en ese frame
 
-USO (desde la carpeta raíz):    python scripts/psi_un_frame.py
-La tabla se guardará en:        resultados/cpu/psi_un_frame.txt
+USO (desde la carpeta raíz):    python scripts/tiempos/psi_un_frame.py
+La tabla se guardará en:        resultados/tiempos/psi_un_frame.txt
 """
 
 import time
@@ -21,9 +21,9 @@ from estructuras2d import vecinos as v
 from estructuras2d.lectura import CLASES, leer_frames, listar_ficheros
 
 
-RAIZ = Path(__file__).resolve().parents[1]
+RAIZ = Path(__file__).resolve().parents[2]
 CARPETA_DATOS = RAIZ / "datos" / "HSSS_2D"
-SALIDA = RAIZ / "resultados" / "cpu" / "psi_un_frame.txt"
+SALIDA = RAIZ / "resultados" / "tiempos" / "psi_un_frame.txt"
 
 
 def elegir_ficheros(infos):
@@ -60,7 +60,7 @@ def fila_psi(nombre, vec):
 
 
 def main():
-    """Calcula las tablas y los tiempos y los guarda en resultados/cpu/"""
+    """Calcula las tablas y los tiempos y los guarda en resultados/tiempos/"""
     infos = listar_ficheros(CARPETA_DATOS)
     elegidos = elegir_ficheros(infos)
     lineas = []

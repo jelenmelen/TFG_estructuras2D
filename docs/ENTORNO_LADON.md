@@ -58,7 +58,8 @@ Comandos: `sbatch script.slurm` (lanzar), `squeue -u USUARIO` (ver la cola: PD e
 | Prueba mínima de GPU pedida por el cotutor (01/12/2026) | `gpu_v4_short`, RTX PRO 4500 Blackwell | **Todo correcto** |
 | Matriz y clasificación en CPU (01/12/2026), `slurm/cpu_matriz.slurm` | `ladon_v4_short` (Xeon Gold 5320, 4 CPU) | **Igual que en el portátil** salvo redondeo |
 
-Detalle de la prueba de GPU (`scripts/comprobar_entorno_gpu.py`, lanzado con `slurm/comprobar_entorno_gpu.slurm`):
+Detalle de la prueba de GPU (`scripts/entorno/comprobar_entorno_gpu.py`, lanzado con
+`slurm/comprobar_entorno_gpu.slurm`):
 
 | Comprobación | Resultado |
 |---|---|

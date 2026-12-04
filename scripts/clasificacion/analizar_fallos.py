@@ -6,8 +6,8 @@ Analiza los fallos de la clasificación y los frames repetidos
 3. Random forest con Hu en SQ-p10: rango de las columnas frente a las series de entrenamiento
 4. Frames repetidos: filas casi iguales de la matriz
 
-USO (desde la carpeta raíz, después de clasificar.py):    python scripts/analizar_fallos.py
-Se guarda en resultados/cpu/:
+USO (desde la carpeta raíz, después de clasificar.py):    python scripts/clasificacion/analizar_fallos.py
+Se guarda en resultados/clasificacion/fallos/:
     analizar_fallos_h_p10.csv        psi, vecinas y g(r) de cada frame
     analizar_fallos_svm.csv          puntuación interna y fallos de cada combinación
     analizar_fallos_empates.csv      empates de SVM con psi+hu en cada partición
@@ -33,9 +33,11 @@ from estructuras2d import vecinos as v
 from estructuras2d.lectura import leer_frames, listar_ficheros
 
 
-RAIZ = Path(__file__).resolve().parents[1]
+RAIZ = Path(__file__).resolve().parents[2]
 CARPETA_DATOS = RAIZ / "datos" / "HSSS_2D"
-CARPETA_SALIDA = RAIZ / "resultados" / "cpu"
+RUTA_MATRIZ = RAIZ / "resultados" / "matriz" / "cpu" / "matriz.csv"
+RUTA_PREDICCIONES = RAIZ / "resultados" / "clasificacion" / "sin_pesos" / "clasificacion_predicciones.csv"
+CARPETA_SALIDA = RAIZ / "resultados" / "clasificacion" / "fallos"
 
 SEMILLA = 0
 # en Slurm, las CPU asignadas al trabajo; si no, todos los hilos
@@ -189,7 +191,7 @@ def contar_empates(datos, lineas):
 def fallados(datos):
     """Frames de SQ-p10 que falla random forest con Hu, según clasificacion_predicciones.csv"""
     claves = set()
-    with open(CARPETA_SALIDA / "clasificacion_predicciones.csv", newline="", encoding="utf-8") as f:
+    with open(RUTA_PREDICCIONES, newline="", encoding="utf-8") as f:
         for fila in csv.DictReader(f):
             es_la_combinacion = fila["clasificador"] == "random_forest" and fila["conjunto"] == "hu"
             if es_la_combinacion and fila["serie"] == "SQ-p10" and fila["predicha"] != fila["etiqueta"]:
@@ -272,7 +274,7 @@ def buscar_repetidos(datos, lineas):
 
 def main():
     """Hace los cuatro análisis y guarda las tablas"""
-    datos = cl.leer_matriz(CARPETA_SALIDA / "matriz.csv")
+    datos = cl.leer_matriz(RUTA_MATRIZ)
     lineas = []
 
     filas_h = analizar_h(datos)
@@ -282,6 +284,7 @@ def main():
     filas_hu = analizar_hu(datos, lineas)
     filas_repetidos = buscar_repetidos(datos, lineas)
 
+    CARPETA_SALIDA.mkdir(parents=True, exist_ok=True)
     mt.guardar_csv(CARPETA_SALIDA / "analizar_fallos_h_p10.csv", filas_h)
     mt.guardar_csv(CARPETA_SALIDA / "analizar_fallos_svm.csv", filas_svm)
     mt.guardar_csv(CARPETA_SALIDA / "analizar_fallos_empates.csv", filas_empates)

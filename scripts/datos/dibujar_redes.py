@@ -4,8 +4,8 @@ Dibuja las redes perfectas de redes.py para comprobar a ojo que están bien
 Para la partícula del centro y para una de la esquina se marcan sus vecinas,
 incluidas las que están al otro lado de la caja (condiciones periódicas)
 
-USO (desde la carpeta raíz):    python scripts/dibujar_redes.py
-La figura se guardará en:       resultados/redes.png
+USO (desde la carpeta raíz):    python scripts/datos/dibujar_redes.py
+La figura se guardará en:       resultados/validacion/redes.png
 """
 
 from pathlib import Path
@@ -17,7 +17,7 @@ from estructuras2d.periodicidad import imagen_minima
 from estructuras2d.redes import agitar, red_cuadrada, red_hexagonal
 
 
-RAIZ = Path(__file__).resolve().parents[1]
+RAIZ = Path(__file__).resolve().parents[2]
 
 
 def vecinas_a_mano(config, i, nj):
@@ -59,8 +59,8 @@ def main():
     dibujar(ejes[1, 1], agitar(red_hexagonal(8, 8), 0.08), 6, "Hexagonal agitada (sigma = 0.08)")
     fig.tight_layout()
 
-    salida = RAIZ / "resultados" / "redes.png"
-    salida.parent.mkdir(exist_ok=True)
+    salida = RAIZ / "resultados" / "validacion" / "redes.png"
+    salida.parent.mkdir(parents=True, exist_ok=True)
     fig.savefig(salida, dpi=150)
     print(f"Figura guardada en {salida}")
 

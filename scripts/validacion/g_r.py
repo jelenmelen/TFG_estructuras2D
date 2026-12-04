@@ -3,8 +3,8 @@ Comprobación del radio de corte con la función de distribución radial g(r), y
 
 Usa todos los frames. Los umbrales solo sirven para informar: el script no elige el radio.
 
-USO (desde la carpeta raíz):    python scripts/g_r.py
-Se guarda en resultados/analisis/:
+USO (desde la carpeta raíz):    python scripts/validacion/g_r.py
+Se guarda en resultados/validacion/:
     g_r.png                  g(r) de cada clase
     g_r_H_temperatura.png    g(r) de H por temperatura
     factor_rc.png            % de partículas con las vecinas esperadas según el factor
@@ -27,9 +27,9 @@ from estructuras2d.lectura import CLASES, leer_frames, listar_ficheros
 from estructuras2d.redes import agitar
 
 
-RAIZ = Path(__file__).resolve().parents[1]
+RAIZ = Path(__file__).resolve().parents[2]
 CARPETA_DATOS = RAIZ / "datos" / "HSSS_2D"
-CARPETA_SALIDA = RAIZ / "resultados" / "analisis"
+CARPETA_SALIDA = RAIZ / "resultados" / "validacion"
 
 FACTOR = v.FACTOR_RC                            # el criterio del TFG
 FACTORES = [1.15, 1.20, 1.25, 1.30, 1.35, 1.40, 1.45, 1.50, 1.55, 1.60]

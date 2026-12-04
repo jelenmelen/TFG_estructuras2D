@@ -19,9 +19,9 @@ cd ~/TFG_estructuras2D
 # la matriz usa los hilos asignados (producto de matrices de los parches de Hu)
 export OMP_NUM_THREADS=$SLURM_CPUS_PER_TASK
 export OPENBLAS_NUM_THREADS=$SLURM_CPUS_PER_TASK
-python scripts/generar_matriz.py
+python scripts/matriz/generar_matriz.py
 
 # la clasificación ya reparte el trabajo en procesos: un hilo por proceso
 export OMP_NUM_THREADS=1
 export OPENBLAS_NUM_THREADS=1
-python scripts/clasificar.py
+python scripts/clasificacion/clasificar.py

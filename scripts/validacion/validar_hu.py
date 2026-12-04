@@ -10,8 +10,8 @@ Comprobaciones de los momentos de Hu: las tablas de las decisiones 2 y 3 de docs
 
 Se usa el último frame de un fichero de cada clase (los de referencia de tests/test_parametros_orden.py).
 
-USO (desde la carpeta raíz):    python scripts/validar_hu.py
-Se guarda en resultados/analisis/:
+USO (desde la carpeta raíz):    python scripts/validacion/validar_hu.py
+Se guarda en resultados/validacion/:
     validar_hu_giro.csv         error al girar de cada clase, ventana, P e invariante
     validar_hu_precision.csv    errores de precisión de cada clase e invariante
     validar_hu.txt              tablas (lo que se imprime)
@@ -29,9 +29,9 @@ from estructuras2d.lectura import leer_frames
 from estructuras2d.periodicidad import imagen_minima
 
 
-RAIZ = Path(__file__).resolve().parents[1]
+RAIZ = Path(__file__).resolve().parents[2]
 CARPETA_DATOS = RAIZ / "datos" / "HSSS_2D"
-CARPETA_SALIDA = RAIZ / "resultados" / "analisis"
+CARPETA_SALIDA = RAIZ / "resultados" / "validacion"
 
 # un fichero por clase; se usa su último frame
 FICHEROS = {

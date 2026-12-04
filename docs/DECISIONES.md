@@ -10,7 +10,7 @@ relativo rc = 1,3 · d1 (d1 = distancia media a la vecina más próxima en cada 
 en lugar de un número fijo de vecinas.
 
 **Justificación** (medido en el último frame de los 103 ficheros; tabla y cifras del fluido generadas con
-scripts/validar_vecinas.py, en resultados/analisis/validar_vecinas.txt):
+scripts/validacion/validar_vecinas.py, en resultados/validacion/validar_vecinas.txt):
 - Da automáticamente el número de vecinas correcto en cada estructura cristalina,
   sin tener que fijarlo de antemano:
 
@@ -39,7 +39,7 @@ scripts/validar_vecinas.py, en resultados/analisis/validar_vecinas.txt):
 - d1 es una media: si en un mismo frame hay zonas más densas que otras,
   el mismo rc puede quedarse corto o largo según la zona.
 
-**Comprobación con g(r)** (30/11/2026; todos los frames, scripts/g_r.py):
+**Comprobación con g(r)** (30/11/2026; todos los frames, scripts/validacion/g_r.py):
 - En las clases ordenadas 1,3 cae en el hueco entre la primera y la segunda capa: g(1,3) media
   de 0,013 en SQ, 0,017 en H, 0,009 en SIGMA y 0,000 en HEX (interpolando entre los dos intervalos
   vecinos, porque 1,3 cae justo en el borde entre ellos).
@@ -94,7 +94,7 @@ también se dibuja en su parche (está a distancia 0, menor que R).
   invariantes a rotación. No mejora al aumentar P a 64.
 
   Error relativo mediano por partícula al girar el parche 0,4 rad (P = 32, último frame
-  de H-p8-T0.1; generado con scripts/validar_hu.py, en resultados/analisis/validar_hu.txt):
+  de H-p8-T0.1; generado con scripts/validacion/validar_hu.py, en resultados/validacion/validar_hu.txt):
 
   | Imagen | phi_1 | phi_2 | phi_3 | phi_4 | phi_5 a phi_7 |
   |---|---|---|---|---|---|
@@ -124,7 +124,7 @@ eso su desviación es grande.
   en el centroide, y no a partir de los momentos sin centrar.
 
 **Justificación** (último frame de un fichero por clase, los de tests/test_parametros_orden.py; mismos parches,
-ventana ampliada; tabla y cifras generadas con scripts/validar_hu.py, en resultados/analisis/validar_hu.txt. Los
+ventana ampliada; tabla y cifras generadas con scripts/validacion/validar_hu.py, en resultados/validacion/validar_hu.txt. Los
 momentos sin centrar se calculan con una función del script que es la alternativa descartada). Las cifras son las
 del script, que es la referencia: las del prototipo eran 0,015 (diferencia de las medias) y 0,3 % (sin centrar).
 - |φ5| es del orden de 4e-15 en HEX y 3e-13 en SQ. No es redondeo: el error de float64
@@ -162,10 +162,10 @@ del script, que es la referencia: las del prototipo eran 0,015 (diferencia de la
   las funciones reciben el módulo (xp = numpy o cupy).
 - Todos los módulos van en src/estructuras2d/, sin subcarpetas. Lo que solo existe en GPU va
   en ficheros con el prefijo gpu_ (solo esos importan cupy).
-- Las salidas que dependen de la versión van en resultados/cpu y resultados/gpu. Las que no (el
-  inventario y la figura de las redes) van en resultados/, y las de análisis (g_r.py, ver_matriz.py)
-  en resultados/analisis/. Las de GPU empiezan por gpu_ (por ejemplo
-  gpu_matriz.csv y gpu_matriz_tiempos.csv), igual que los módulos. Las de CPU se quedan como están.
+- Los scripts y las salidas se organizan por etapa (ver la nota del 04/12/2026, al final de este apartado).
+  Solo la matriz depende de la versión: resultados/matriz/cpu y resultados/matriz/gpu. Las salidas de GPU
+  empiezan por gpu_ (por ejemplo gpu_matriz.csv y gpu_matriz_tiempos.csv), igual que los módulos. Las de CPU
+  se quedan como están.
 
 **Justificación.** Así la comparación de tiempos es entre el mismo algoritmo en psi y Hu. La
 búsqueda de vecinas es distinta en cada versión y se compara con las cuatro líneas base (bucles,
@@ -195,6 +195,16 @@ módulo, numpy o cupy, como parámetro" y "garantiza una comparación equitativa
 - Los parámetros de psi y de Hu son argumentos opcionales de calcular_fila, con los valores de estas decisiones por
   defecto. Al usar otro método de búsqueda cambia el orden de las vecinas y el resultado solo coincide salvo redondeo.
 
+
+**Organización por etapa** (04/12/2026):
+- scripts/ y resultados/ se dividen por etapa del TFG: datos, validacion, matriz, clasificacion y tiempos (y
+  scripts/entorno/ para la comprobación del clúster). Cada script de scripts/<etapa>/ escribe en resultados/<etapa>/.
+  La clasificación se separa en sin_pesos/, balanced/ y fallos/.
+- CPU y GPU solo se separan en la matriz (resultados/matriz/cpu y resultados/matriz/gpu), porque es lo único que se
+  calcula dos veces. La validación, la clasificación y los análisis se hacen una vez, a partir de la matriz.
+- Los scripts de GPU irán en la carpeta de su etapa con el prefijo gpu_ (por ejemplo
+  scripts/matriz/gpu_generar_matriz.py), como los módulos de src/.
+- Antes, resultados/cpu/ mezclaba matriz, clasificación, fallos y tiempos, y scripts/ era una lista plana.
 
 ## 5. Dónde se buscan las vecinas de psi y las del parche (30/11/2026)
 
@@ -302,6 +312,6 @@ permiten ordenar los clasificadores.
   entrenamiento y prueba. La presión sigue siendo la del nombre del fichero (40); la corrección se explica en un
   comentario. Al volver a generar matriz.csv, las 26 características salen idénticas como texto y solo cambia la serie
   de las 99 filas de HEX-p40.
-- Efecto en la clasificación (22 series frente a 21; resultados con 22 en resultados/cpu/22_series/): las 1133
+- Efecto en la clasificación (22 series frente a 21; los resultados con 22 se guardan fuera del repositorio): las 1133
   predicciones de cada una de las 18 combinaciones (12 sin pesos y 6 con 'balanced') son idénticas, y por tanto la
   exactitud balanceada y los fallos de la tabla de arriba también. analizar_fallos.py da lo mismo.

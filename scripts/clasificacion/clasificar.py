@@ -2,9 +2,10 @@
 Entrena y evalúa los cuatro clasificadores con los tres conjuntos de descriptores, a partir de matriz.csv
 
 USO (desde la carpeta raíz, después de generar_matriz.py):
-    python scripts/clasificar.py                sin pesos de clase
-    python scripts/clasificar.py --balanced     class_weight="balanced", solo random forest y SVM
-Se guarda en resultados/cpu/ (con --balanced, clasificacion_balanced_ en vez de clasificacion_):
+    python scripts/clasificacion/clasificar.py                sin pesos de clase
+    python scripts/clasificacion/clasificar.py --balanced     class_weight="balanced", solo random forest y SVM
+Se guarda en resultados/clasificacion/sin_pesos/ (con --balanced, en resultados/clasificacion/balanced/ y con
+clasificacion_balanced_ en vez de clasificacion_):
     clasificacion_resumen.csv           métricas globales de cada combinación
     clasificacion_clases.csv            métricas por clase
     clasificacion_series.csv            acierto de cada serie
@@ -34,8 +35,9 @@ from estructuras2d import clasificacion as cl
 from estructuras2d import matriz as mt
 
 
-RAIZ = Path(__file__).resolve().parents[1]
-CARPETA_SALIDA = RAIZ / "resultados" / "cpu"
+RAIZ = Path(__file__).resolve().parents[2]
+RUTA_MATRIZ = RAIZ / "resultados" / "matriz" / "cpu" / "matriz.csv"
+CARPETA_SALIDA = RAIZ / "resultados" / "clasificacion"
 
 SEMILLA = 0
 # en Slurm, las CPU asignadas al trabajo; si no, todos los hilos
@@ -227,12 +229,16 @@ def main():
         pesos = "balanced"
         clasificadores = cl.CON_PESOS
         prefijo = "clasificacion_balanced"
+        carpeta = CARPETA_SALIDA / "balanced"
     else:
         pesos = None
         clasificadores = cl.CLASIFICADORES
         prefijo = "clasificacion"
+        carpeta = CARPETA_SALIDA / "sin_pesos"
 
-    datos = cl.leer_matriz(CARPETA_SALIDA / "matriz.csv")
+    carpeta.mkdir(parents=True, exist_ok=True)
+
+    datos = cl.leer_matriz(RUTA_MATRIZ)
     resumenes = []
     clases = []
     series = []
@@ -266,15 +272,15 @@ def main():
             hiperparametros += anotar(filas_hiperparametros(particiones), nombre, conjunto)
             tablas_confusion += anotar(filas_confusion(confusion), nombre, conjunto)
 
-    mt.guardar_csv(CARPETA_SALIDA / f"{prefijo}_resumen.csv", resumenes)
-    mt.guardar_csv(CARPETA_SALIDA / f"{prefijo}_clases.csv", clases)
-    mt.guardar_csv(CARPETA_SALIDA / f"{prefijo}_series.csv", series)
-    mt.guardar_csv(CARPETA_SALIDA / f"{prefijo}_predicciones.csv", predicciones)
-    mt.guardar_csv(CARPETA_SALIDA / f"{prefijo}_hiperparametros.csv", hiperparametros)
-    mt.guardar_csv(CARPETA_SALIDA / f"{prefijo}_confusion.csv", tablas_confusion)
-    dibujar_confusion(confusiones, clasificadores, CARPETA_SALIDA / f"{prefijo}_confusion.png")
+    mt.guardar_csv(carpeta / f"{prefijo}_resumen.csv", resumenes)
+    mt.guardar_csv(carpeta / f"{prefijo}_clases.csv", clases)
+    mt.guardar_csv(carpeta / f"{prefijo}_series.csv", series)
+    mt.guardar_csv(carpeta / f"{prefijo}_predicciones.csv", predicciones)
+    mt.guardar_csv(carpeta / f"{prefijo}_hiperparametros.csv", hiperparametros)
+    mt.guardar_csv(carpeta / f"{prefijo}_confusion.csv", tablas_confusion)
+    dibujar_confusion(confusiones, clasificadores, carpeta / f"{prefijo}_confusion.png")
     n_series = len(np.unique(datos.series))
-    guardar_parametros(CARPETA_SALIDA / f"{prefijo}_parametros.json", clasificadores, pesos, len(datos.etiquetas),
+    guardar_parametros(carpeta / f"{prefijo}_parametros.json", clasificadores, pesos, len(datos.etiquetas),
                        n_series)
 
     lineas = []
@@ -284,8 +290,8 @@ def main():
     tabla_confusion(confusiones, lineas)
     texto = "\n".join(lineas)
     print("\n" + texto)
-    (CARPETA_SALIDA / f"{prefijo}.txt").write_text(texto + "\n", encoding="utf-8")
-    print(f"Guardado en {CARPETA_SALIDA}")
+    (carpeta / f"{prefijo}.txt").write_text(texto + "\n", encoding="utf-8")
+    print(f"Guardado en {carpeta}")
 
 
 if __name__ == "__main__":

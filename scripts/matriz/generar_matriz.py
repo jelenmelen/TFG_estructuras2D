@@ -1,8 +1,8 @@
 """
 Genera la matriz de características en CPU: una fila por frame de todos los ficheros
 
-USO (desde la carpeta raíz):    python scripts/generar_matriz.py
-Se guarda en resultados/cpu/:
+USO (desde la carpeta raíz):    python scripts/matriz/generar_matriz.py
+Se guarda en resultados/matriz/cpu/:
     matriz.csv              información y 26 características de cada frame
     matriz_tiempos.csv      tiempo de cada etapa, por frame
     matriz_parametros.json  parámetros del cálculo y entorno
@@ -17,9 +17,9 @@ from estructuras2d import matriz as mt
 from estructuras2d.lectura import CLASES, listar_ficheros
 
 
-RAIZ = Path(__file__).resolve().parents[1]
+RAIZ = Path(__file__).resolve().parents[2]
 CARPETA_DATOS = RAIZ / "datos" / "HSSS_2D"
-CARPETA_SALIDA = RAIZ / "resultados" / "cpu"
+CARPETA_SALIDA = RAIZ / "resultados" / "matriz" / "cpu"
 
 
 def contar_no_finitos(filas):
