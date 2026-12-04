@@ -96,9 +96,11 @@ TFG_estructuras2D/
 │   ├── clasificar.py               clasificación y métricas
 │   ├── analizar_fallos.py          análisis de los fallos y de los frames repetidos
 │   ├── validar_vecinas.py          vecinas por clase con el radio de corte (decisión 1)
-│   └── validar_hu.py               giro del parche y precisión de Hu (decisiones 2 y 3)
+│   ├── validar_hu.py               giro del parche y precisión de Hu (decisiones 2 y 3)
+│   └── comprobar_entorno_gpu.py    comprueba el entorno de GPU (CuPy, matmul y RawKernel)
 ├── slurm/
 │   ├── cpu_matriz.slurm            matriz y clasificación en un nodo de CPU de Ladón
+│   ├── comprobar_entorno_gpu.slurm comprobación del entorno en un nodo de GPU de Ladón
 │   └── salidas/                    salidas de los trabajos (no se suben al repositorio)
 ├── docs/
 │   ├── DECISIONES.md               decisiones de diseño y su justificación

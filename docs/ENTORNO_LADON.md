@@ -41,40 +41,24 @@ Para actualizar el código: `git pull` en `~/TFG_estructuras2D`.
 **Versiones:** Python 3.12.16, NumPy 2.5.5, SciPy 1.18.1, scikit-learn 1.9.1, CuPy 14.2.0 (`cupy-cuda12x`),
 con el módulo `CUDA/12.9.1`. Son las mismas que en el portátil.
 
-## 3. Plantilla de un trabajo de Slurm
+## 3. Trabajos de Slurm
 
-```bash
-#!/bin/bash
-#SBATCH --job-name=nombre
-#SBATCH --partition=gpu_v4_short                          # ladon_v4_short si es solo CPU
-#SBATCH --gres=gpu:nvidia_rtx_pro_4500_blackwell:1        # quitar si es solo CPU
-#SBATCH --cpus-per-task=2
-#SBATCH --mem=8G
-#SBATCH --time=00:10:00
-#SBATCH --output=nombre_%j.out
-#SBATCH --error=nombre_%j.err
-
-source /usr/local/etc/modules.sh
-module purge
-module load CUDA/12.9.1
-module load Miniconda3/25.7.0-2
-eval "$(/usr/local/modules/x64_v4/software/Miniconda3/25.7.0-2/bin/conda shell.bash hook)"
-conda activate tfg
-
-python programa.py
-```
+El script de CPU que se usa es `slurm/cpu_matriz.slurm` (matriz y clasificación en `ladon_v4_short`). Para la GPU
+cambian tres líneas: la partición (`gpu_v4_short`), `#SBATCH --gres=gpu:nvidia_rtx_pro_4500_blackwell:1` y
+`module load CUDA/12.9.1`. Ejemplo: `slurm/comprobar_entorno_gpu.slurm`.
 
 Comandos: `sbatch script.slurm` (lanzar), `squeue -u USUARIO` (ver la cola: PD espera, R ejecuta) y
 `scancel NÚMERO` (cancelar).
 
-## 4. Pruebas realizadas (01/12/2026)
+## 4. Pruebas realizadas
 
 | Prueba | Dónde | Resultado |
 |---|---|---|
-| `pytest` del proyecto | `ladon_v4_short` (Xeon Gold 5320, 4 núcleos) | **116 pruebas pasan** en 16,9 s |
-| Prueba mínima de GPU pedida por el cotutor | `gpu_v4_short`, RTX PRO 4500 Blackwell | **Todo correcto** |
+| `pytest` del proyecto (01/12/2026) | `ladon_v4_short` (Xeon Gold 5320, 4 núcleos) | **116 pruebas pasan** en 16,9 s |
+| Prueba mínima de GPU pedida por el cotutor (01/12/2026) | `gpu_v4_short`, RTX PRO 4500 Blackwell | **Todo correcto** |
+| Matriz y clasificación en CPU (01/12/2026), `slurm/cpu_matriz.slurm` | `ladon_v4_short` (Xeon Gold 5320, 4 CPU) | **Igual que en el portátil** salvo redondeo |
 
-Detalle de la prueba de GPU (`~/pruebas_ladon/prueba_gpu.py`):
+Detalle de la prueba de GPU (`scripts/comprobar_entorno_gpu.py`, lanzado con `slurm/comprobar_entorno_gpu.slurm`):
 
 | Comprobación | Resultado |
 |---|---|
@@ -87,14 +71,9 @@ Detalle de la prueba de GPU (`~/pruebas_ladon/prueba_gpu.py`):
 **Conclusión:** CuPy funciona en la Blackwell, incluida la compilación de kernels propios, que era el riesgo
 señalado por el cotutor.
 
-## 5. Notas
+Detalle de la comprobación de la CPU (con 22 series, antes de agrupar HEX-p40 con HEX-p60):
 
-- En la sesión interactiva, `source /usr/local/etc/modules.sh` da un error de sintaxis porque los módulos ya están
-  cargados. Se puede ignorar. En los scripts de Slurm sí hay que ponerlo.
-- Respecto a los scripts de un TFG anterior se usan las particiones nuevas (`_short`), se fija el modelo de GPU y se
-  indican siempre `--time` y `--mem`, como pide el manual actual.
-
-## 6. Pendiente
-
-- [ ] Probar los módulos compartidos (periodicidad, parametros_orden, momentos_hu) con `xp = cupy`, incluido
-  `nanmean` con números complejos y el test de float32.
+- Las predicciones de la clasificación son idénticas byte a byte a las del portátil.
+- La matriz es igual salvo redondeo. En psi_k, hasta ~1e-15 relativo en medias y desviaciones y 3e-16 absoluto en
+  los globales. En Hu 1-4, hasta ~6e-13, y en Hu 5-7, hasta 1,6e-8 relativo, por la cancelación en esos momentos.
+- Se atribuye a que NumPy y OpenBLAS usan rutinas distintas según la CPU y a las sumas en 4 hilos.
