@@ -55,6 +55,7 @@ Comandos: `sbatch script.slurm` (lanzar), `squeue -u USUARIO` (ver la cola: PD e
 | Prueba | Dónde | Resultado |
 |---|---|---|
 | `pytest` del proyecto (01/12/2026) | `ladon_v4_short` (Xeon Gold 5320, 4 núcleos) | **116 pruebas pasan** en 16,9 s |
+| `pytest` del proyecto, ejecutado por el cotutor (04/12/2026) | Con los datos reales | **Las 117 pruebas actuales pasan** |
 | Prueba mínima de GPU pedida por el cotutor (01/12/2026) | `gpu_v4_short`, RTX PRO 4500 Blackwell | **Todo correcto** |
 | Matriz y clasificación en CPU (01/12/2026), `slurm/cpu_matriz.slurm` | `ladon_v4_short` (Xeon Gold 5320, 4 CPU) | **Igual que en el portátil** salvo redondeo |
 

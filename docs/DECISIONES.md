@@ -184,6 +184,9 @@ módulo, numpy o cupy, como parámetro" y "garantiza una comparación equitativa
   redondeo puede dar una distancia algo mayor, sobre todo en float32.
 - Las imágenes de los parches ocupan unos 16 GB con 2·10⁶ partículas (P = 32, float64):
   habrá que trabajar por lotes.
+- float32 en parametros_orden.py: en psi_k, 1j * k * theta pasa un theta en float32 a complex128, porque el literal
+  1j es de doble precisión (cotutor, 04/12/2026). Hay que resolverlo al probar los módulos compartidos con CuPy.
+- Parametrizar HILOS en matriz.py (ahora vale 1) para las medidas de CPU con 16 núcleos.
 
 
 **Correcciones de la revisión del cotutor** (carta del 01/12/2026; matriz.csv sale idéntica):
@@ -205,6 +208,24 @@ módulo, numpy o cupy, como parámetro" y "garantiza una comparación equitativa
 - Los scripts de GPU irán en la carpeta de su etapa con el prefijo gpu_ (por ejemplo
   scripts/matriz/gpu_generar_matriz.py), como los módulos de src/.
 - Antes, resultados/cpu/ mezclaba matriz, clasificación, fallos y tiempos, y scripts/ era una lista plana.
+
+
+**Fase de GPU** (respuesta del cotutor al Progreso v2, 04/12/2026):
+- Escalabilidad: mosaico periódico de m × m réplicas, con m = 1, 2, 4, 8, 16, 24 y 32, sobre un mismo frame real de
+  SIGMA (N = 2048, de ~2k a ~2,1M partículas). Los tiempos van en una gráfica log–log. Hay que comprobar que psi_k y
+  los momentos de Hu coinciden con los del frame original salvo redondeo.
+- d1 en GPU con las propias listas de celdas, con un radio de búsqueda inicial estimado con la densidad (por ejemplo
+  2/√ρ) y la distancia mínima de cada partícula. Si d1 se sigue calculando en CPU con cKDTree, limita la aceleración.
+- Opcional: repetir el tamaño grande con un frame de FLUIDO, para ver si la variabilidad del número de vecinas
+  penaliza al kernel (divergencia de warps).
+- Referencias de CPU: 1 núcleo y 16 núcleos.
+  - 1 núcleo: OMP_NUM_THREADS=1, OPENBLAS_NUM_THREADS=1 y hilos=1 en cKDTree.
+  - 16 núcleos: --cpus-per-task=16, las dos variables a 16 e hilos=16.
+  - Nunca hilos=-1: podría lanzar tantos hilos como núcleos tenga el nodo, no los 16 que asigna Slurm.
+  - Comprobar el modelo de CPU de los nodos de gpu_v4_short. Si no es el Xeon Gold 5320 de ladon_v4_short, se anotan
+    los dos en la memoria.
+- Prioridad: primero el kernel de listas de celdas con psi_k y los momentos de Hu por lotes en CuPy. La fuerza bruta
+  por teselas en GPU, solo si hay tiempo.
 
 ## 5. Dónde se buscan las vecinas de psi y las del parche (30/11/2026)
 
