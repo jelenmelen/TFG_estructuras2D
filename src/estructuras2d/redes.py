@@ -17,7 +17,8 @@ from .periodicidad import envolver
 
 
 def red_cuadrada(n, a=1.0):
-    """n x n partículas separadas a. Caja (n*a, n*a)."""
+    """n x n partículas separadas a una distancia a.
+        Caja (n*a, n*a)."""
     i, j = np.meshgrid(np.arange(n), np.arange(n), indexing="ij")       # índices de columna y fila de cada partícula
     indices = np.column_stack([i.ravel(), j.ravel()])       # ravel() convierte la matriz en un vector, column_stack apila las columnas
     pos = indices.astype(float) * a

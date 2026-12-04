@@ -16,9 +16,14 @@ Formas de buscar vecinas, de más sencilla a más elaborada:
   3) listas de celdas (NumPy):  solo mira las celdas de alrededor (coste N)
   4) árbol k-d (SciPy):         cKDTree, con uno o varios hilos (coste N log N)
 
-Todas devuelven un objeto Vecinos con varias tablas de N filas y M columnas (índices, desplazamientos, distancias y máscara).
-En la de índices, la fila i guarda los nºs de vecinas de la partícula i. Como cada partícula puede tener un número distinto de vecinas, M es el máximo, y en las filas con menos vecinas los huecos
-se rellenan con -1 (no corresponden a ninguna partícula). La máscara indica qué huecos tienen una vecina (True) y cuáles no (False)
+
+Todas devuelven un objeto Vecinos con varias tablas de N filas y M columnas
+(índices, desplazamientos, distancias y máscara).
+- En la de índices, la fila i guarda los nºs de vecinas de la partícula i.
+- Como cada partícula puede tener un número distinto de vecinas, M es el máximo, y en las filas
+    con menos vecinas los huecos se rellenan con -1 (no corresponden a ninguna partícula).
+- La máscara indica qué huecos tienen una vecina (True) y cuáles no (False)
+
 
 Se ejecuta en: CPU.
 """
@@ -253,9 +258,9 @@ def fijas_kdtree(posiciones, caja, nj, hilos=1, arbol=None):
         arbol = crear_arbol(posiciones, caja)
     _, j = arbol.query(posiciones, k=nj + 1, workers=hilos)     # solo se usan los índices j
                                                                 # nj+1 porque entre ellas está ella misma
-    propia = j == np.arange(n)[:, None]                         # True donde aparece la propia partícula
-    falta = ~propia.any(axis=1)                                 # si varias coinciden en el mismo punto, puede no salir
-    propia[falta, -1] = True                                    # entonces sobra la última (la más lejana)
+    propia = j == np.arange(n)[:, None]     # True donde aparece la propia partícula
+    falta = ~propia.any(axis=1)             # si varias coinciden en el mismo punto, puede no salir
+    propia[falta, -1] = True                # entonces sobra la última (la más lejana)
     j = j[~propia].reshape(n, nj)
     i = np.repeat(np.arange(n), nj)
     return _desde_parejas(i, j.ravel(), posiciones, caja)
