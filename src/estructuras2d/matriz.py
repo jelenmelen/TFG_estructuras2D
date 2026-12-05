@@ -78,10 +78,10 @@ def buscar_vecinos_parche(config, d1, radio_parche=mh.RADIO_PARCHE, buscar=v.rad
 def calcular_fila(config, factor_rc=v.FACTOR_RC, radio_parche=mh.RADIO_PARCHE, sigma=mh.SIGMA, margen=mh.MARGEN,
                   pixeles=mh.PIXELES, buscar=v.radio_kdtree):
     """Características de una configuración y tiempo de cada etapa (en segundos)
-        factor_rc: rc = factor_rc * d1
-        radio_parche, sigma, margen y pixeles: los de momentos_hu.imagenes_parche
-        buscar: función de búsqueda por radio de vecinos.py. d1 se calcula siempre con cKDTree
-        Devuelve dos diccionarios: características y tiempos"""
+        - factor_rc: rc = factor_rc * d1
+        - radio_parche, sigma, margen y pixeles: los de momentos_hu.imagenes_parche
+        - buscar: función de búsqueda por radio de vecinos.py. d1 se calcula siempre con cKDTree
+        - Devuelve dos diccionarios: características y tiempos"""
     tiempos = {}
 
     t0 = time.perf_counter()

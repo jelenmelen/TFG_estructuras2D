@@ -1,5 +1,5 @@
 """
-Comprobación del radio de corte con la función de distribución radial g(r), y comparación de criterios
+Comprobación del radio de corte con la función de distribución radial g(r), y comparación de criterios.
 
 Usa todos los frames. Los umbrales solo sirven para informar: el script no elige el radio.
 

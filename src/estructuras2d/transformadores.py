@@ -26,7 +26,7 @@ from .lectura import Configuracion
 # auto_wrap_output_keys=None: la salida es siempre un array de NumPy, aunque se configure pandas en scikit-learn
 # (no se hereda: hay que ponerlo en cada clase)
 class _TransformadorConfiguraciones(TransformerMixin, BaseEstimator, auto_wrap_output_keys=None):
-    """Parte común: recorre las configuraciones y monta la matriz
+    """Parte común: recorre las configuraciones y monta la matriz.
         Las clases que heredan definen _nombres y _calcular"""
 
     def __sklearn_tags__(self):

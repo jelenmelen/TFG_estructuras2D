@@ -2,7 +2,7 @@
 CLASIFICACIÓN CON SCIKIT-LEARN A PARTIR DE LA MATRIZ DE CARACTERÍSTICAS
 
 Cuatro clasificadores (kNN, random forest, SVM y perceptrón multicapa) y tres conjuntos de descriptores
-(solo psi, solo Hu y los dos)
+(solo psi, solo Hu y los dos).
 
 Validación agrupada por series:
     - externa: LeaveOneGroupOut. Cada serie se predice con un modelo entrenado con las demás
@@ -95,7 +95,7 @@ def columnas_conjunto(conjunto):
 
 
 def crear_clasificador(nombre, semilla=0, pesos=None):
-    """Clasificador y rejilla de hiperparámetros
+    """Clasificador y rejilla de hiperparámetros.
         pesos: class_weight (None o "balanced"); solo lo tienen random forest y SVM
         En un empate GridSearchCV se queda con la primera combinación"""
     if pesos is not None and nombre not in CON_PESOS:
@@ -165,7 +165,7 @@ def ajustar_particion(X, etiquetas, series, entrenamiento, nombre, semilla=0, pr
 
 
 def evaluar(X, etiquetas, series, nombre, semilla=0, procesos=-1, pesos=None):
-    """Validación externa: cada serie se predice con un modelo entrenado con las demás
+    """Validación externa: cada serie se predice con un modelo entrenado con las demás.
         Devuelve la predicción de cada fila y una lista con lo elegido en cada partición"""
     predichas = np.empty(len(etiquetas), dtype=etiquetas.dtype)
     particiones = []

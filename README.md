@@ -1,6 +1,6 @@
 # Desarrollo de un Sistema de Reconocimiento y Clasificación de Estructuras Bidimensionales en GPU
 
-Trabajo Fin de Grado · Grado en Ingeniería Informática · ETSIINF, Universidad Politécnica de Madrid
+Trabajo Fin de Grado   |   Grado en Ingeniería Informática   |   ETSIINF, Universidad Politécnica de Madrid
 
 - Autora: Elena Gallego Alcázar
 - Tutor: Nazario Félix González

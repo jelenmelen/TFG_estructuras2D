@@ -27,13 +27,14 @@ TOLERANCIA_RADIO = 1e-5     # margen relativo: en el borde, el redondeo puede da
 def imagenes_parche(vecinos, d1, radio_parche=RADIO_PARCHE, sigma=SIGMA, margen=MARGEN, pixeles=PIXELES,
                     comprobar=True, xp=np):
     """Imagen del parche de cada partícula: array (N, P, P), con la y en las filas y la x en las columnas
-        vecinos: resultado de una búsqueda por radio con rc = radio_parche * d1
-                 No valen las vecinas de psi_k, que se buscan con un radio menor (1.3 * d1)
-        radio_parche y sigma van en unidades de d1, y margen en unidades de sigma
-        comprobar: error si hay vecinas más lejanas que el radio (con un margen, TOLERANCIA_RADIO). En la GPU obliga
-                   a esperar al resultado, así que se puede desactivar para medir tiempos
+        vecinos: resultado de una búsqueda por radio con rc = radio_parche * d1.
+        No valen las vecinas de psi_k, que se buscan con un radio menor (1.3 * d1).
+        radio_parche y sigma van en unidades de d1, y margen en unidades de sigma.
+        comprobar: error si hay vecinas más lejanas que el radio (con un margen, TOLERANCIA_RADIO).
+        En la GPU obliga a esperar al resultado, así que se puede desactivar para medir tiempos
 
-        La gaussiana en 2D es el producto de una en x y otra en y, así que la imagen es un producto de matrices"""
+        La gaussiana en 2D es el producto de una en x y otra en y, así que la imagen es un producto de matrices
+        """
     desplazamientos = vecinos.desplazamientos       # (N, M, 2)
     tipo = desplazamientos.dtype
     d1 = float(d1)

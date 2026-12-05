@@ -2,7 +2,9 @@
 FUNCIÓN DE DISTRIBUCIÓN RADIAL g(r) Y COMPROBACIÓN DEL RADIO DE CORTE (solo CPU)
 
 g(r) compara cuántas partículas hay a distancia r de una dada con las que habría si estuvieran al azar:
-    g = 1 si están al azar, g > 1 en una capa de vecinas y g = 0 en un hueco entre capas
+    g = 1 si están al azar
+    g > 1 en una capa de vecinas
+    g = 0 en un hueco entre capas
 Las distancias se miden en unidades de d1 (distancia media a la vecina más próxima del frame).
 
 Se ejecuta en: CPU.
@@ -15,7 +17,7 @@ from . import vecinos as v
 
 R_MAX = 3.0             # distancia máxima, en unidades de d1
 INTERVALO = 0.01        # anchura de cada intervalo, en unidades de d1
-SUAVIZADO = 1.5         # desviación del filtro gaussiano, en intervalos
+SUAVIZADO = 1.5         # desviación del filtro gaussiano (quita el ruido), en intervalos.
 HUECO = 0.02            # se considera hueco limpio si g baja de este valor
 TOLERANCIA = 0.005      # g a menos de esto del mínimo se considera parte del mismo mínimo
 
@@ -51,9 +53,9 @@ def suavizar(g):
 
 
 def primer_minimo(r, g):
-    """Posición (en unidades de d1) y altura del mínimo entre el primer pico y el segundo
+    """Posición (en unidades de d1) y altura del mínimo entre el primer pico y el segundo.
         Se usa g suavizada, también para la altura. La posición es la mediana de los puntos que están a
-        menos de TOLERANCIA del mínimo: en un hueco ancho (g = 0) es su centro
+        menos de TOLERANCIA del mínimo: en un hueco ancho (g = 0) es su centro.
         En HEX la segunda capa (hacia 1.8) queda fuera de SEGUNDO_PICO: el resultado es el centro de la parte del
         hueco que llega hasta el final de esa zona"""
     g = suavizar(g)
@@ -91,7 +93,7 @@ def porcentaje_esperadas(config, factores, esperadas):
 
 
 def sobrantes_y_perdidas(n_vecinas, nj):
-    """Con nj vecinas fijas: % de las elegidas que están fuera de rc y % de las de dentro de rc que no se eligen
+    """Con nj vecinas fijas: % de las elegidas que están fuera de rc y % de las de dentro de rc que no se eligen.
         n_vecinas: vecinas de cada partícula con el radio de corte, (N,)
         Cada porcentaje es respecto a su total: las nj * N elegidas y las que hay dentro de rc"""
     sobran = np.maximum(nj - n_vecinas, 0).sum()        # si nj > las que hay, la diferencia sobra
