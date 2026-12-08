@@ -115,6 +115,19 @@ def test_solo_usa_xp(monkeypatch):
     assert po.psi_global(po.psi_k(vec, 6, xp=np), xp=np) == esperado["psi6_global"]
 
 
+def test_float32_se_mantiene():
+    # el complejo sigue la precisión de entrada: complex64 con float32 (como en la GPU), complex128 con float64
+    vec = _vecinos(agitar(red_hexagonal(10, 10), 0.08))
+    vec.mascara[0] = False                          # una partícula sin vecinas: su NaN también es complex64
+    psi64 = po.psi_k(vec, 6)
+    vec.desplazamientos = vec.desplazamientos.astype(np.float32)
+    psi32 = po.psi_k(vec, 6)
+    assert psi64.dtype == np.complex128
+    assert psi32.dtype == np.complex64
+    assert np.isnan(psi32[0])
+    assert np.allclose(psi32[1:], psi64[1:], rtol=1e-5, atol=1e-6)
+
+
 def test_red_hexagonal_con_ny_impar():
     # con ny impar la red no encaja en la caja periódica
     with pytest.raises(ValueError):
