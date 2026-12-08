@@ -226,6 +226,13 @@ módulo, numpy o cupy, como parámetro" y "garantiza una comparación equitativa
     los dos en la memoria.
 - Prioridad: primero el kernel de listas de celdas con psi_k y los momentos de Hu por lotes en CuPy. La fuerza bruta
   por teselas en GPU, solo si hay tiempo.
+- Implementación de gpu_vecinos.py (08/12/2026; el código CUDA va dentro del propio fichero):
+  - d1 en GPU necesita al menos 3 celdas de lado >= 2/√ρ: falla con cajas muy pequeñas (menos de ~36 partículas),
+    cosa que no pasa con cKDTree en CPU. No afecta a los datos (N = 2048).
+  - Las tablas de vecinas (desplazamientos y distancias) van en el tipo de las posiciones (float32 o float64); en CPU
+    son siempre float64.
+  - El kernel se compila con --fmad=false (sin multiplicación-suma fusionada), para redondear como NumPy.
+  - Si alguna partícula no tiene ninguna vecina a menos de r0, se dobla r0 para todas y se repite la búsqueda.
 
 ## 5. Dónde se buscan las vecinas de psi y las del parche (30/11/2026)
 
