@@ -20,4 +20,4 @@ cd ~/TFG_estructuras2D
 
 nvidia-smi
 # -rs: muestra las pruebas saltadas (por ejemplo, si CuPy no se ha podido importar)
-pytest -q -rs tests/test_gpu_compartidos.py tests/test_gpu_vecinos.py
+pytest -q -rs tests/test_gpu_compartidos.py tests/test_gpu_vecinos.py tests/test_gpu_hu.py

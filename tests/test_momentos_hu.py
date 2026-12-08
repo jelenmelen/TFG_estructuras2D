@@ -166,9 +166,11 @@ def test_solo_usa_xp(monkeypatch):
     vec, d1 = _parche(agitar(red_cuadrada(10), 0.08))
     esperado = mh.resumir_hu(vec, d1)
     monkeypatch.setattr(mh, "np", None)
-    for funcion in (mh.imagenes_parche, mh.momentos_hu, mh.log_con_signo, mh.resumir_valores, mh.resumir_hu):
+    for funcion in (mh.imagenes_parche, mh.momentos_hu, mh.log_con_signo, mh.resumir_valores, mh.valores_hu,
+                    mh.resumir_hu):
         monkeypatch.setattr(funcion, "__defaults__", funcion.__defaults__[:-1] + (None,))     # xp es el último
     assert mh.resumir_hu(vec, d1, xp=np) == esperado
+    assert mh.resumir_hu(vec, d1, lote=50, xp=np) == pytest.approx(esperado, rel=1e-12, abs=1e-12)
 
 
 def test_parametros_opcionales():
@@ -192,3 +194,49 @@ def test_resumir_hu_tiene_14_columnas():
     assert "hu7_std" in fila
     for nombre in fila:
         assert np.isfinite(fila[nombre])
+
+
+# ---------------------------------------------------------------------------------------
+#   POR LOTES DE PARTÍCULAS
+# ---------------------------------------------------------------------------------------
+@pytest.mark.parametrize("tipo", [np.float64, np.float32])
+@pytest.mark.parametrize("lote", [1, 37, 144, 1000])        # 37 no divide a N = 144; 1000 es mayor que N
+def test_por_lotes_da_lo_mismo(tipo, lote):
+    vec, d1 = _parche(agitar(red_cuadrada(12), 0.08))
+    vec.desplazamientos = vec.desplazamientos.astype(tipo)
+    vec.distancias = vec.distancias.astype(tipo)
+    imagenes = mh.imagenes_parche(vec, d1)
+    esperados = mh.log_con_signo(mh.momentos_hu(imagenes))
+    valores = mh.valores_hu(vec, d1, lote=lote)
+    assert valores.dtype == tipo
+    assert valores.shape == (144, mh.N_HU)
+    # en float32 el producto de matrices de un lote de otro tamaño redondea distinto, y el logaritmo
+    # de los φ casi nulos (φ5 a φ7) lo amplifica: con lote = 1 la diferencia llega a 2.5e-4 relativo
+    tolerancia = 1e-12
+    if tipo == np.float32:
+        tolerancia = 1e-3
+    np.testing.assert_allclose(valores, esperados, rtol=tolerancia, atol=tolerancia)
+
+
+def test_resumir_hu_por_lotes_da_lo_mismo():
+    vec, d1 = _parche(agitar(red_hexagonal(12, 12), 0.08))
+    esperado = mh.resumir_hu(vec, d1)
+    por_lotes = mh.resumir_hu(vec, d1, lote=25)
+    for nombre in esperado:
+        assert por_lotes[nombre] == pytest.approx(esperado[nombre], rel=1e-12, abs=1e-12)
+
+
+def test_por_lotes_comprueba_el_radio():
+    c = red_cuadrada(12)
+    vec = v.radio_kdtree(c.posiciones, c.caja, 4.0)     # d1 = 1: el parche solo llega a 2.5
+    with pytest.raises(ValueError):
+        mh.valores_hu(vec, 1.0, lote=10)
+    valores = mh.valores_hu(vec, 1.0, comprobar=False, lote=10)
+    assert valores.shape == (144, mh.N_HU)
+
+
+@pytest.mark.parametrize("lote", [0, -5])
+def test_lote_no_valido(lote):
+    vec, d1 = _parche(agitar(red_cuadrada(12), 0.08))
+    with pytest.raises(ValueError):
+        mh.valores_hu(vec, d1, lote=lote)

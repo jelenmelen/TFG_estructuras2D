@@ -10,8 +10,13 @@ Para cada partícula j:
 
 Cada configuración se resume con la media y la desviación típica de los 7 valores: 14 columnas en la matriz.
 
+Las imágenes ocupan mucho (N x P x P), así que se pueden calcular por lotes de partículas (valores_hu, lote):
+con M ≈ 25 vecinas y P = 32, unos 40 kB por partícula en float64 (un lote de 65 536 partículas, unos 2,5 GB).
+
 Se ejecuta en: CPU y GPU (las funciones reciben xp = numpy o cupy).
 """
+
+from dataclasses import replace
 
 import numpy as np
 
@@ -22,6 +27,12 @@ PIXELES = 32            # P: la imagen es de P x P
 EPSILON = 1e-30         # evita log10(0)
 N_HU = 7
 TOLERANCIA_RADIO = 1e-5     # margen relativo: en el borde, el redondeo puede dar una distancia algo mayor que R
+
+
+def _comprobar_radio(vecinos, radio, xp):
+    """Error si hay vecinas a más del radio del parche (con el margen TOLERANCIA_RADIO)"""
+    if bool(xp.any(vecinos.distancias > radio * (1 + TOLERANCIA_RADIO))):
+        raise ValueError(f"Hay vecinas a más de {radio:.3f}: hay que buscarlas con radio radio_parche * d1")
 
 
 def imagenes_parche(vecinos, d1, radio_parche=RADIO_PARCHE, sigma=SIGMA, margen=MARGEN, pixeles=PIXELES,
@@ -39,8 +50,8 @@ def imagenes_parche(vecinos, d1, radio_parche=RADIO_PARCHE, sigma=SIGMA, margen=
     tipo = desplazamientos.dtype
     d1 = float(d1)
     radio = radio_parche * d1
-    if comprobar and bool(xp.any(vecinos.distancias > radio * (1 + TOLERANCIA_RADIO))):
-        raise ValueError(f"Hay vecinas a más de {radio:.3f}: hay que buscarlas con radio radio_parche * d1")
+    if comprobar:
+        _comprobar_radio(vecinos, radio, xp)
     ancho = sigma * d1
     borde = radio + margen * ancho
     lado = 2 * borde / pixeles
@@ -132,11 +143,40 @@ def resumir_valores(valores, xp=np):
     return fila
 
 
+def _lote(vecinos, inicio, fin):
+    """Copia de vecinos con solo las filas inicio..fin-1 (sin copiar los datos: son vistas)"""
+    return replace(vecinos, indices=vecinos.indices[inicio:fin], desplazamientos=vecinos.desplazamientos[inicio:fin],
+                   distancias=vecinos.distancias[inicio:fin], mascara=vecinos.mascara[inicio:fin])
+
+
+def valores_hu(vecinos, d1, radio_parche=RADIO_PARCHE, sigma=SIGMA, margen=MARGEN, pixeles=PIXELES, comprobar=True,
+               lote=None, xp=np):
+    """Los 7 invariantes de cada partícula ya con el logaritmo con signo: (N, 7)
+        Se calculan por lotes de lote partículas, para que las imágenes de todas no estén a la vez en memoria
+        (None: todas de una vez). El resultado no depende del lote, salvo redondeo.
+        vecinos y los demás parámetros, como en imagenes_parche"""
+    n = vecinos.mascara.shape[0]
+    if lote is None:
+        lote = max(n, 1)
+    if lote < 1:
+        raise ValueError(f"lote = {lote} no vale: debe ser al menos 1 (o None)")
+    if comprobar:
+        _comprobar_radio(vecinos, radio_parche * float(d1), xp)     # una sola vez, no en cada lote
+
+    valores = xp.empty((n, N_HU), dtype=vecinos.desplazamientos.dtype)
+    for inicio in range(0, n, lote):
+        fin = min(inicio + lote, n)
+        parte = _lote(vecinos, inicio, fin)
+        imagenes = imagenes_parche(parte, d1, radio_parche, sigma, margen, pixeles, comprobar=False, xp=xp)
+        invariantes = momentos_hu(imagenes, xp)
+        valores[inicio:fin] = log_con_signo(invariantes, xp)
+    return valores
+
+
 def resumir_hu(vecinos, d1, radio_parche=RADIO_PARCHE, sigma=SIGMA, margen=MARGEN, pixeles=PIXELES, comprobar=True,
-               xp=np):
+               lote=None, xp=np):
     """Resumen de una configuración: las 14 columnas de los momentos de Hu
-        vecinos: las de la búsqueda con radio radio_parche * d1 (ver imagenes_parche, y los demás parámetros)"""
-    imagenes = imagenes_parche(vecinos, d1, radio_parche, sigma, margen, pixeles, comprobar, xp)
-    invariantes = momentos_hu(imagenes, xp)
-    valores = log_con_signo(invariantes, xp)
+        vecinos y los demás parámetros, como en imagenes_parche
+        lote: nº de partículas por lote (ver valores_hu)"""
+    valores = valores_hu(vecinos, d1, radio_parche, sigma, margen, pixeles, comprobar, lote, xp)
     return resumir_valores(valores, xp)

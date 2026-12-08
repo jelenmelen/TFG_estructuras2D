@@ -183,9 +183,12 @@ módulo, numpy o cupy, como parámetro" y "garantiza una comparación equitativa
 - imagenes_parche admite distancias hasta un 1e-5 relativo por encima de R: en el borde, el
   redondeo puede dar una distancia algo mayor, sobre todo en float32.
 - Las imágenes de los parches ocupan unos 16 GB con 2·10⁶ partículas (P = 32, float64):
-  habrá que trabajar por lotes.
+  habrá que trabajar por lotes. Hecho (08/12/2026): valores_hu y resumir_hu reciben lote (nº de partículas por
+  lote; None = todas). El tamaño para la matriz de GPU se decidirá con gpu_generar_matriz.py.
 - float32 en parametros_orden.py: en psi_k, 1j * k * theta pasa un theta en float32 a complex128, porque el literal
-  1j es de doble precisión (cotutor, 04/12/2026). Hay que resolverlo al probar los módulos compartidos con CuPy.
+  1j es de doble precisión (cotutor, 04/12/2026). Hecho (08/12/2026): la causa real era otra. Con NumPy 2 el exp ya
+  daba complex64 (el escalar 1j no fija el tipo); la subida a complex128 venía de dividir entre n_vecinas (int64).
+  Ahora el complejo, el divisor y el NaN de las partículas sin vecinas siguen el tipo de entrada.
 - Parametrizar HILOS en matriz.py (ahora vale 1) para las medidas de CPU con 16 núcleos.
 
 
