@@ -15,11 +15,11 @@ scripts/validacion/validar_vecinas.py, en resultados/validacion/validar_vecinas.
   sin tener que fijarlo de antemano:
 
   | Estructura | Vecinas (media) | Partículas con ese número |
-  |---|---|---|
-  | SQ | 4,00 | 99,7 % con 4 |
-  | H | 4,99 | 98,3 % con 5 |
-  | SIGMA | 5,00 | 99,7 % con 5 |
-  | HEX | 6,00 | 100 % con 6 |
+  | ---------- | --------------- | ------------------------- |
+  | SQ         | 4,00            | 99,7 % con 4              |
+  | H          | 4,99            | 98,3 % con 5              |
+  | SIGMA      | 5,00            | 99,7 % con 5              |
+  | HEX        | 6,00            | 100 % con 6               |
 
   Con un número fijo de vecinas habría que elegir un único Nj para todas, y
   ninguno es correcto a la vez para SQ (4), H y SIGMA (5) y HEX (6).
@@ -45,12 +45,12 @@ scripts/validacion/validar_vecinas.py, en resultados/validacion/validar_vecinas.
   vecinos, porque 1,3 cae justo en el borde entre ellos).
 - % de partículas con las vecinas esperadas (SQ 4, H y SIGMA 5, HEX 6), media de los frames:
 
-  | Factor | SQ | H | SIGMA | HEX |
-  |---|---|---|---|---|
-  | 1,25 | 99,9 | 98,9 | 99,9 | 100 |
-  | 1,30 | 99,8 | 99,0 | 99,8 | 100 |
-  | 1,35 | 98,2 | 98,0 | 99,0 | 100 |
-  | 1,40 | 75,2 | 87,7 | 91,0 | 100 |
+  | Factor | SQ   | H    | SIGMA | HEX |
+  | ------ | ---- | ---- | ----- | --- |
+  | 1,25   | 99,9 | 98,9 | 99,9  | 100 |
+  | 1,30   | 99,8 | 99,0 | 99,8  | 100 |
+  | 1,35   | 98,2 | 98,0 | 99,0  | 100 |
+  | 1,40   | 75,2 | 87,7 | 91,0  | 100 |
 
   1,25 y 1,30 son casi iguales; 1,40 ya falla (menos en HEX).
 - En 24 de los 176 frames de H no hay hueco limpio (g > 0,02 en el mínimo), y tampoco en 10 de los
@@ -96,11 +96,11 @@ también se dibuja en su parche (está a distancia 0, menor que R).
   Error relativo mediano por partícula al girar el parche 0,4 rad (P = 32, último frame
   de H-p8-T0.1; generado con scripts/validacion/validar_hu.py, en resultados/validacion/validar_hu.txt):
 
-  | Imagen | phi_1 | phi_2 | phi_3 | phi_4 | phi_5 a phi_7 |
-  |---|---|---|---|---|---|
-  | [-R, R] | 0,6 % | 49 % | 33 % | 133 % | 228-347 % |
-  | [-R, R] recortada en disco | 0,005 % | 4,4 % | 1,4 % | 1,3 % | 3-5 % |
-  | [-(R + 3σg), R + 3σg] | 0,005 % | 0,07 % | 0,1 % | 0,7 % | 1-2 % |
+  | Imagen                     | phi_1   | phi_2  | phi_3 | phi_4 | phi_5 a phi_7 |
+  | -------------------------- | ------- | ------ | ----- | ----- | ------------- |
+  | [-R, R]                    | 0,6 %   | 49 %   | 33 %  | 133 % | 228-347 %     |
+  | [-R, R] recortada en disco | 0,005 % | 4,4 %  | 1,4 % | 1,3 % | 3-5 %         |
+  | [-(R + 3σg), R + 3σg]      | 0,005 % | 0,07 % | 0,1 % | 0,7 % | 1-2 %         |
 
   En las cinco clases, el peor valor con la ventana ampliada es 2,2 % (phi_7 en SIGMA).
 
@@ -133,12 +133,12 @@ del script, que es la referencia: las del prototipo eran 0,015 (diferencia de la
 - Error absoluto de float32 frente a float64 (percentil 99, momentos centrales directos y
   posiciones en float32):
 
-  | Clase | | φ3 | φ4 | φ5 | φ6 | φ7 |
-  |---|---|---|---|---|---|---|
-  | SQ | mediana de abs(φ) | 5e-6 | 4e-7 | 3e-13 | 8e-10 | 3e-13 |
-  | SQ | error de float32 | 3e-10 | 2e-10 | 1e-15 | 1e-12 | 1e-15 |
-  | HEX | mediana de abs(φ) | 6e-7 | 5e-8 | 4e-15 | 5e-11 | 4e-15 |
-  | HEX | error de float32 | 3e-10 | 6e-11 | 4e-17 | 2e-13 | 4e-17 |
+  | Clase |                   | φ3    | φ4    | φ5    | φ6    | φ7    |
+  | ----- | ----------------- | ----- | ----- | ----- | ----- | ----- |
+  | SQ    | mediana de abs(φ) | 5e-6  | 4e-7  | 3e-13 | 8e-10 | 3e-13 |
+  | SQ    | error de float32  | 3e-10 | 2e-10 | 1e-15 | 1e-12 | 1e-15 |
+  | HEX   | mediana de abs(φ) | 6e-7  | 5e-8  | 4e-15 | 5e-11 | 4e-15 |
+  | HEX   | error de float32  | 3e-10 | 6e-11 | 4e-17 | 2e-13 | 4e-17 |
 
 - Las características (media y desviación) de float32 y float64 se diferencian como mucho
   en 0,013 y 0,0026. La diferencia viene de las pocas partículas que cambian de signo
@@ -323,12 +323,12 @@ El histograma de |psi6| no entra en esta matriz: va al conjunto ampliado (cotuto
 
 **Resultados** (fallos de 1133; entre paréntesis, con 'balanced'):
 
-  | | psi | Hu | psi + Hu |
-  |---|---|---|---|
-  | kNN | 1 | 1 | 1 |
-  | Random forest | 0 (0) | 15 (1) | 0 (0) |
-  | SVM | 1 (0) | 1 (0) | 11 (6) |
-  | MLP | 1 | 1 | 1 |
+  |               | psi   | Hu     | psi + Hu |
+  | ------------- | ----- | ------ | -------- |
+  | kNN           | 1     | 1      | 1        |
+  | Random forest | 0 (0) | 15 (1) | 0 (0)    |
+  | SVM           | 1 (0) | 1 (0)  | 11 (6)   |
+  | MLP           | 1     | 1      | 1        |
 
 Ningún MLP llega a max_iter (0 de 1701 ajustes internos y 0 de 63 finales). Diferencias de un frame no
 permiten ordenar los clasificadores.

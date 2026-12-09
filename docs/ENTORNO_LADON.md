@@ -52,23 +52,23 @@ Comandos: `sbatch script.slurm` (lanzar), `squeue -u USUARIO` (ver la cola: PD e
 
 ## 4. Pruebas realizadas
 
-| Prueba | Dónde | Resultado |
-|---|---|---|
-| `pytest` del proyecto (01/12/2026) | `ladon_v4_short` (Xeon Gold 5320, 4 núcleos) | **116 pruebas pasan** en 16,9 s |
-| `pytest` del proyecto, ejecutado por el cotutor (04/12/2026) | Con los datos reales | **Las 117 pruebas actuales pasan** |
-| Prueba mínima de GPU pedida por el cotutor (01/12/2026) | `gpu_v4_short`, RTX PRO 4500 Blackwell | **Todo correcto** |
-| Matriz y clasificación en CPU (01/12/2026), `slurm/cpu_matriz.slurm` | `ladon_v4_short` (Xeon Gold 5320, 4 CPU) | **Igual que en el portátil** salvo redondeo |
+| Prueba                                                               | Dónde                                        | Resultado                                   |
+| -------------------------------------------------------------------- | -------------------------------------------- | ------------------------------------------- |
+| `pytest` del proyecto (01/12/2026)                                   | `ladon_v4_short` (Xeon Gold 5320, 4 núcleos) | **116 pruebas pasan** en 16,9 s             |
+| `pytest` del proyecto, ejecutado por el cotutor (04/12/2026)         | Con los datos reales                         | **Las 117 pruebas actuales pasan**          |
+| Prueba mínima de GPU pedida por el cotutor (01/12/2026)              | `gpu_v4_short`, RTX PRO 4500 Blackwell       | **Todo correcto**                           |
+| Matriz y clasificación en CPU (01/12/2026), `slurm/cpu_matriz.slurm` | `ladon_v4_short` (Xeon Gold 5320, 4 CPU)     | **Igual que en el portátil** salvo redondeo |
 
 Detalle de la prueba de GPU (`scripts/entorno/comprobar_entorno_gpu.py`, lanzado con
 `slurm/comprobar_entorno_gpu.slurm`):
 
-| Comprobación | Resultado |
-|---|---|
-| `nvidia-smi` | RTX PRO 4500 Blackwell, driver 580.95.05 (CUDA 13.0) |
-| GPU vista por CuPy | Capacidad de cómputo 12.0 (Blackwell, sm_120) |
-| CUDA runtime de CuPy | 12.9 |
-| `cp.matmul` (1000 x 1000, float64) | Correcto |
-| `cp.RawKernel` (suma de vectores) | Compila y da el resultado correcto |
+| Comprobación                       | Resultado                                            |
+| ---------------------------------- | ---------------------------------------------------- |
+| `nvidia-smi`                       | RTX PRO 4500 Blackwell, driver 580.95.05 (CUDA 13.0) |
+| GPU vista por CuPy                 | Capacidad de cómputo 12.0 (Blackwell, sm_120)        |
+| CUDA runtime de CuPy               | 12.9                                                 |
+| `cp.matmul` (1000 x 1000, float64) | Correcto                                             |
+| `cp.RawKernel` (suma de vectores)  | Compila y da el resultado correcto                   |
 
 **Conclusión:** CuPy funciona en la Blackwell, incluida la compilación de kernels propios, que era el riesgo
 señalado por el cotutor.
