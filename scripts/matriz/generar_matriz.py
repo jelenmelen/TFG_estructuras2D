@@ -11,25 +11,13 @@ Se guarda en resultados/matriz/cpu/:
 
 from pathlib import Path
 
-import numpy as np
-
 from estructuras2d import matriz as mt
-from estructuras2d.lectura import CLASES, listar_ficheros
+from estructuras2d.lectura import listar_ficheros
 
 
 RAIZ = Path(__file__).resolve().parents[2]
 CARPETA_DATOS = RAIZ / "datos" / "HSSS_2D"
 CARPETA_SALIDA = RAIZ / "resultados" / "matriz" / "cpu"
-
-
-def contar_no_finitos(filas):
-    """Número de características que son NaN o infinito"""
-    total = 0
-    for fila in filas:
-        for nombre in mt.nombres_columnas():
-            if not np.isfinite(fila[nombre]):
-                total += 1
-    return total
 
 
 def main():
@@ -41,34 +29,7 @@ def main():
     mt.guardar_csv(CARPETA_SALIDA / "matriz_tiempos.csv", tiempos)
     mt.guardar_parametros(CARPETA_SALIDA / "matriz_parametros.json", len(filas), t_lectura)
 
-    # resumen
-    lineas = []
-    lineas.append(f"Matriz: {len(filas)} filas, {len(mt.COLUMNAS_INFO)} columnas de información "
-                  f"y {len(mt.nombres_columnas())} características")
-    for etiqueta in CLASES.values():
-        n = 0
-        for fila in filas:
-            if fila["etiqueta"] == etiqueta:
-                n += 1
-        lineas.append(f"  {etiqueta:<8} {n:>5} frames")
-    lineas.append(f"  valores NaN o infinitos: {contar_no_finitos(filas)}")
-    lineas.append("")
-    lineas.append("Tiempos por etapa (cada frame se calcula una vez)")
-    lineas.append(f"  {'etapa':<18}  {'media (ms)':>10}  {'total (s)':>10}")
-
-    total = 0.0
-    for etapa in tiempos[0]:
-        if not etapa.startswith("t_"):
-            continue
-        suma = 0.0
-        for fila in tiempos:
-            suma += fila[etapa]
-        total += suma
-        lineas.append(f"  {etapa:<18}  {1000 * suma / len(tiempos):>10.2f}  {suma:>10.2f}")
-    lineas.append(f"  {'total':<18}  {1000 * total / len(tiempos):>10.2f}  {total:>10.2f}")
-    lineas.append(f"  {'lectura (aparte)':<18}  {'':>10}  {t_lectura:>10.2f}")
-
-    texto = "\n".join(lineas)
+    texto = mt.texto_resumen(filas, tiempos, t_lectura)
     print(texto)
     (CARPETA_SALIDA / "matriz_resumen.txt").write_text(texto + "\n", encoding="utf-8")
     print(f"\nGuardado en {CARPETA_SALIDA}")

@@ -26,7 +26,7 @@ import scipy
 from . import momentos_hu as mh
 from . import parametros_orden as po
 from . import vecinos as v
-from .lectura import leer_frames
+from .lectura import CLASES, leer_frames
 
 HILOS = 1       # hilos de la búsqueda de vecinas
 
@@ -130,8 +130,9 @@ def calcular_fila(config, factor_rc=v.FACTOR_RC, radio_parche=mh.RADIO_PARCHE, s
     return caracteristicas, tiempos
 
 
-def generar_matriz(infos):
+def generar_matriz(infos, calcular=calcular_fila):
     """Calcula las filas de todos los frames de una lista de ficheros (InfoFichero)
+        calcular: función que da (características, tiempos) de una configuración (la de GPU, en gpu_matriz)
         Devuelve las filas, los tiempos por frame y el tiempo total de lectura (en segundos)"""
     filas = []
     tiempos = []
@@ -143,7 +144,7 @@ def generar_matriz(infos):
         t_lectura += t1 - t0
 
         for n_frame, config in enumerate(frames):
-            caracteristicas, tiempos_frame = calcular_fila(config)
+            caracteristicas, tiempos_frame = calcular(config)
             fila = {
                 "fichero": info.ruta.name,
                 "frame": n_frame,
@@ -184,8 +185,9 @@ def _modelo_cpu():
     return modelo
 
 
-def guardar_parametros(ruta, n_filas, t_lectura):
-    """Guarda en un JSON los parámetros del cálculo y el entorno, para poder repetirlo"""
+def guardar_parametros(ruta, n_filas, t_lectura, extra=None):
+    """Guarda en un JSON los parámetros del cálculo y el entorno, para poder repetirlo
+        extra: diccionario con campos que se añaden o sustituyen (los de la GPU, en gpu_matriz)"""
     parametros = {
         "fecha": date.today().isoformat(),
         "n_filas": n_filas,
@@ -210,6 +212,48 @@ def guardar_parametros(ruta, n_filas, t_lectura):
         "OMP_NUM_THREADS": os.environ.get("OMP_NUM_THREADS"),
         "OPENBLAS_NUM_THREADS": os.environ.get("OPENBLAS_NUM_THREADS"),
     }
+    if extra is not None:
+        parametros.update(extra)
     with open(ruta, "w", encoding="utf-8") as f:
         json.dump(parametros, f, indent=4, ensure_ascii=False)
         f.write("\n")
+
+
+def contar_no_finitos(filas):
+    """Número de características que son NaN o infinito"""
+    total = 0
+    for fila in filas:
+        for nombre in nombres_columnas():
+            if not np.isfinite(fila[nombre]):
+                total += 1
+    return total
+
+
+def texto_resumen(filas, tiempos, t_lectura):
+    """Resumen de la matriz: frames por clase, valores no finitos y tiempo medio y total de cada etapa"""
+    lineas = []
+    lineas.append(f"Matriz: {len(filas)} filas, {len(COLUMNAS_INFO)} columnas de información "
+                  f"y {len(nombres_columnas())} características")
+    for etiqueta in CLASES.values():
+        n = 0
+        for fila in filas:
+            if fila["etiqueta"] == etiqueta:
+                n += 1
+        lineas.append(f"  {etiqueta:<8} {n:>5} frames")
+    lineas.append(f"  valores NaN o infinitos: {contar_no_finitos(filas)}")
+    lineas.append("")
+    lineas.append("Tiempos por etapa (cada frame se calcula una vez)")
+    lineas.append(f"  {'etapa':<18}  {'media (ms)':>10}  {'total (s)':>10}")
+
+    total = 0.0
+    for etapa in tiempos[0]:
+        if not etapa.startswith("t_"):
+            continue
+        suma = 0.0
+        for fila in tiempos:
+            suma += fila[etapa]
+        total += suma
+        lineas.append(f"  {etapa:<18}  {1000 * suma / len(tiempos):>10.2f}  {suma:>10.2f}")
+    lineas.append(f"  {'total':<18}  {1000 * total / len(tiempos):>10.2f}  {total:>10.2f}")
+    lineas.append(f"  {'lectura (aparte)':<18}  {'':>10}  {t_lectura:>10.2f}")
+    return "\n".join(lineas)

@@ -236,6 +236,14 @@ módulo, numpy o cupy, como parámetro" y "garantiza una comparación equitativa
     son siempre float64.
   - El kernel se compila con --fmad=false (sin multiplicación-suma fusionada), para redondear como NumPy.
   - Si alguna partícula no tiene ninguna vecina a menos de r0, se dobla r0 para todas y se repite la búsqueda.
+- Matriz en GPU, gpu_matriz.py y scripts/matriz/gpu_generar_matriz.py (09/12/2026):
+  - Salidas en resultados/matriz/gpu/ con el tipo en el nombre: gpu_matriz_float64.csv y gpu_matriz_float32.csv
+    (y lo mismo para tiempos, parámetros y resumen), en lugar de un solo gpu_matriz.csv.
+  - Tiempos: se sincroniza la GPU antes de tomar cada tiempo. En lugar de t_arbol de la CPU está t_copia (copiar las
+    posiciones a la GPU). Con lotes, t_imagenes, t_momentos y t_resumen_hu suman los de todos los lotes, y la
+    comprobación del radio se hace en cada lote, dentro de t_imagenes (en CPU también entra en t_imagenes).
+  - Antes de medir se calcula una vez el primer frame sin guardarlo (calentamiento), para que la compilación de los
+    kernels y el arranque de cuBLAS no entren en los tiempos. Queda anotado en el JSON de parámetros.
 
 ## 5. Dónde se buscan las vecinas de psi y las del parche (30/11/2026)
 
@@ -256,6 +264,9 @@ idéntica). No cambia lo que ya funciona, momentos_hu sigue siendo compartido y 
 
 **Limitación.** Si se llama a imagenes_parche fuera de matriz.py, hay que pasarle las vecinas
 correctas (está en su docstring).
+
+**En GPU** (09/12/2026). gpu_matriz.py tiene sus propias buscar_vecinos_psi y buscar_vecinos_parche, con los mismos
+nombres y radios, pero con gpu_vecinos.radio_celdas: es el único punto de la GPU donde se buscan las dos.
 
 
 ## 6. Equipo de las medidas en CPU (30/11/2026)
