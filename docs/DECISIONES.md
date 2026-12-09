@@ -244,6 +244,17 @@ módulo, numpy o cupy, como parámetro" y "garantiza una comparación equitativa
     comprobación del radio se hace en cada lote, dentro de t_imagenes (en CPU también entra en t_imagenes).
   - Antes de medir se calcula una vez el primer frame sin guardarlo (calentamiento), para que la compilación de los
     kernels y el arranque de cuBLAS no entren en los tiempos. Queda anotado en el JSON de parámetros.
+- Comparación CPU frente a GPU, comparacion.py y scripts/matriz/comparar_cpu_gpu.py (09/12/2026; trabajo aparte,
+  slurm/comparar_cpu_gpu.slurm en ladon_v4_short, porque la clasificación no usa la GPU):
+  - Por característica: diferencia absoluta y relativa (máxima y mediana) de cada matriz de GPU frente a matriz.csv.
+    Un valor está fuera de tolerancia si |gpu − cpu| > atol + rtol·|cpu|. Las tolerancias (comparacion.TOLERANCIAS,
+    las mismas de tests/test_gpu_matriz.py) se midieron en local con la GPU emulada, con margen: float64, 1e-9 en psi
+    y Hu; float32, rtol 1e-4 y atol 1e-5 en psi, y rtol 1e-3 y atol 5e-3 en Hu. Con atol, los valores casi nulos
+    (como psi_global) no dan falsas alarmas por el error relativo.
+  - En float32 pueden salir frames de Hu fuera de tolerancia por los cambios de signo de φ5–φ7 (apartado 3: hasta
+    0,013 en las medias). No se amplía la tolerancia: es un resultado que se quiere ver.
+  - Clasificación: la misma validación que clasificar.py (sin pesos, semilla 0) con cada matriz de GPU, comparando la
+    exactitud balanceada y las predicciones de cada frame con las de CPU.
 
 ## 5. Dónde se buscan las vecinas de psi y las del parche (30/11/2026)
 

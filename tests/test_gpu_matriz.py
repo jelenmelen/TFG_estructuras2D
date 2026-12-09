@@ -8,6 +8,7 @@ import pytest
 
 cp = pytest.importorskip("cupy")
 
+from estructuras2d import comparacion as cmp
 from estructuras2d import gpu_matriz as gm
 from estructuras2d import matriz as mt
 from estructuras2d import vecinos as v
@@ -20,8 +21,9 @@ LOTE = 100          # varios lotes, y el último incompleto
 # Tolerancias (rtol, atol). Medidas en local con la búsqueda de la GPU emulada (08/12/2026), diferencia máxima:
 #   float64: psi 1e-16, Hu 3e-13
 #   float32: psi 2e-7 (relativa enorme en psi_global casi nulo: ahí cuenta atol), Hu 2.6e-4
-TOLERANCIA_PSI = {np.float64: (1e-9, 1e-9), np.float32: (1e-4, 1e-5)}
-TOLERANCIA_HU = {np.float64: (1e-9, 1e-9), np.float32: (1e-3, 5e-3)}
+# Están en comparacion.TOLERANCIAS, que también usa scripts/matriz/comparar_cpu_gpu.py
+TOLERANCIA_PSI = {np.float64: cmp.TOLERANCIAS["float64"]["psi"], np.float32: cmp.TOLERANCIAS["float32"]["psi"]}
+TOLERANCIA_HU = {np.float64: cmp.TOLERANCIAS["float64"]["hu"], np.float32: cmp.TOLERANCIAS["float32"]["hu"]}
 
 ETAPAS = ("t_copia", "t_d1", "t_vecinos_psi", "t_psi", "t_vecinos_parche", "t_imagenes", "t_momentos",
           "t_resumen_hu")
