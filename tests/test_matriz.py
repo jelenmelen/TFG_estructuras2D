@@ -1,4 +1,5 @@
 import csv
+import json
 
 import numpy as np
 import pytest
@@ -163,3 +164,29 @@ def test_guardar_y_leer_el_csv(tmp_path):
         assert int(leidas[i]["frame"]) == filas[i]["frame"]
         assert float(leidas[i]["psi4_media"]) == filas[i]["psi4_media"]
         assert float(leidas[i]["hu5_std"]) == filas[i]["hu5_std"]
+
+
+# ---------------------------------------------------------------------------------------
+#   HILOS
+# ---------------------------------------------------------------------------------------
+def test_con_varios_hilos_da_lo_mismo(carpeta_datos):
+    # cKDTree con varios hilos da las mismas vecinas en el mismo orden: características idénticas
+    c = _frame_h(carpeta_datos)
+    uno, _ = mt.calcular_fila(c)
+    varios, _ = mt.calcular_fila(c, hilos=2)
+    for nombre in mt.nombres_columnas():
+        assert varios[nombre] == uno[nombre]
+
+
+@pytest.mark.parametrize("hilos", [0, -1])
+def test_hilos_menor_que_uno_da_error(hilos):
+    with pytest.raises(ValueError):
+        mt.calcular_fila(None, hilos=hilos)     # el error salta antes de usar la configuración
+
+
+def test_los_parametros_anotan_los_hilos(tmp_path):
+    ruta = tmp_path / "parametros.json"
+    mt.guardar_parametros(ruta, 3, 0.5)
+    assert json.loads(ruta.read_text(encoding="utf-8"))["busqueda_hilos"] == mt.HILOS
+    mt.guardar_parametros(ruta, 3, 0.5, hilos=16)
+    assert json.loads(ruta.read_text(encoding="utf-8"))["busqueda_hilos"] == 16

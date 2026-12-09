@@ -28,7 +28,7 @@ from . import parametros_orden as po
 from . import vecinos as v
 from .lectura import CLASES, leer_frames
 
-HILOS = 1       # hilos de la búsqueda de vecinas
+HILOS = 1       # hilos de cKDTree por defecto (d1 y búsquedas; calcular_fila recibe hilos)
 
 COLUMNAS_INFO = ("fichero", "frame", "etiqueta", "serie", "presion", "temperatura", "n_particulas")
 
@@ -57,31 +57,36 @@ def nombres_columnas():
     return nombres_psi() + nombres_hu()
 
 
-def _buscar(config, rc, buscar, arbol):
+def _buscar(config, rc, buscar, arbol, hilos):
     """Búsqueda por radio con cualquier método. El árbol y los hilos solo valen para radio_kdtree"""
     if buscar is v.radio_kdtree:
-        return buscar(config.posiciones, config.caja, rc, hilos=HILOS, arbol=arbol)
+        return buscar(config.posiciones, config.caja, rc, hilos=hilos, arbol=arbol)
     return buscar(config.posiciones, config.caja, rc)
 
 
-def buscar_vecinos_psi(config, d1, factor_rc=v.FACTOR_RC, buscar=v.radio_kdtree, arbol=None):
+def buscar_vecinos_psi(config, d1, factor_rc=v.FACTOR_RC, buscar=v.radio_kdtree, arbol=None, hilos=HILOS):
     """Vecinas para psi_k: radio factor_rc * d1
-        buscar: función de búsqueda por radio de vecinos.py; arbol, como en vecinos.radio_kdtree"""
-    return _buscar(config, factor_rc * d1, buscar, arbol)
+        buscar: función de búsqueda por radio de vecinos.py; arbol e hilos, como en vecinos.radio_kdtree
+        (en la matriz, hilos >= 1: nunca -1, que usaría todos los núcleos del nodo)"""
+    return _buscar(config, factor_rc * d1, buscar, arbol, hilos)
 
 
-def buscar_vecinos_parche(config, d1, radio_parche=mh.RADIO_PARCHE, buscar=v.radio_kdtree, arbol=None):
-    """Vecinas para los momentos de Hu: radio radio_parche * d1 (buscar y arbol, como en buscar_vecinos_psi)"""
-    return _buscar(config, radio_parche * d1, buscar, arbol)
+def buscar_vecinos_parche(config, d1, radio_parche=mh.RADIO_PARCHE, buscar=v.radio_kdtree, arbol=None,
+                          hilos=HILOS):
+    """Vecinas para los momentos de Hu: radio radio_parche * d1 (buscar, arbol e hilos, como en buscar_vecinos_psi)"""
+    return _buscar(config, radio_parche * d1, buscar, arbol, hilos)
 
 
 def calcular_fila(config, factor_rc=v.FACTOR_RC, radio_parche=mh.RADIO_PARCHE, sigma=mh.SIGMA, margen=mh.MARGEN,
-                  pixeles=mh.PIXELES, buscar=v.radio_kdtree):
+                  pixeles=mh.PIXELES, buscar=v.radio_kdtree, hilos=HILOS):
     """Características de una configuración y tiempo de cada etapa (en segundos)
         - factor_rc: rc = factor_rc * d1
         - radio_parche, sigma, margen y pixeles: los de momentos_hu.imagenes_parche
         - buscar: función de búsqueda por radio de vecinos.py. d1 se calcula siempre con cKDTree
+        - hilos: los de cKDTree en d1 y en las búsquedas (>= 1; nunca -1, que usaría todos los núcleos del nodo)
         - Devuelve dos diccionarios: características y tiempos"""
+    if hilos < 1:
+        raise ValueError(f"hilos debe ser al menos 1 (es {hilos})")
     tiempos = {}
 
     t0 = time.perf_counter()
@@ -90,13 +95,13 @@ def calcular_fila(config, factor_rc=v.FACTOR_RC, radio_parche=mh.RADIO_PARCHE, s
     tiempos["t_arbol"] = t1 - t0
 
     t0 = time.perf_counter()
-    d1 = v.distancia_primera_vecina(config.posiciones, config.caja, HILOS, arbol)
+    d1 = v.distancia_primera_vecina(config.posiciones, config.caja, hilos, arbol)
     t1 = time.perf_counter()
     tiempos["t_d1"] = t1 - t0
 
     # parámetros de orden
     t0 = time.perf_counter()
-    vecinos_psi = buscar_vecinos_psi(config, d1, factor_rc, buscar, arbol)
+    vecinos_psi = buscar_vecinos_psi(config, d1, factor_rc, buscar, arbol, hilos)
     t1 = time.perf_counter()
     tiempos["t_vecinos_psi"] = t1 - t0
 
@@ -107,7 +112,7 @@ def calcular_fila(config, factor_rc=v.FACTOR_RC, radio_parche=mh.RADIO_PARCHE, s
 
     # momentos de Hu
     t0 = time.perf_counter()
-    vecinos_parche = buscar_vecinos_parche(config, d1, radio_parche, buscar, arbol)
+    vecinos_parche = buscar_vecinos_parche(config, d1, radio_parche, buscar, arbol, hilos)
     t1 = time.perf_counter()
     tiempos["t_vecinos_parche"] = t1 - t0
 
@@ -185,9 +190,10 @@ def _modelo_cpu():
     return modelo
 
 
-def guardar_parametros(ruta, n_filas, t_lectura, extra=None):
+def guardar_parametros(ruta, n_filas, t_lectura, extra=None, hilos=HILOS):
     """Guarda en un JSON los parámetros del cálculo y el entorno, para poder repetirlo
-        extra: diccionario con campos que se añaden o sustituyen (los de la GPU, en gpu_matriz)"""
+        extra: diccionario con campos que se añaden o sustituyen (los de la GPU, en gpu_matriz)
+        hilos: los de cKDTree con los que se calculó la matriz"""
     parametros = {
         "fecha": date.today().isoformat(),
         "n_filas": n_filas,
@@ -201,7 +207,7 @@ def guardar_parametros(ruta, n_filas, t_lectura, extra=None):
         "epsilon": mh.EPSILON,
         "tipo_dato": np.dtype(v.TIPO).name,
         "busqueda_vecinos": v.radio_kdtree.__name__,
-        "busqueda_hilos": HILOS,
+        "busqueda_hilos": hilos,
         "t_lectura_total_s": t_lectura,
         "python": platform.python_version(),
         "numpy": np.__version__,

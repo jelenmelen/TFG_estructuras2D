@@ -24,6 +24,9 @@ export OMP_NUM_THREADS=$SLURM_CPUS_PER_TASK
 export OPENBLAS_NUM_THREADS=$SLURM_CPUS_PER_TASK
 
 nvidia-smi
+# modelo de CPU del nodo de GPU, para compararlo con el de ladon_v4_short (cpu_tiempos.slurm)
+mkdir -p resultados/matriz/gpu
+lscpu | tee resultados/matriz/gpu/gpu_lscpu.txt
 # las dos precisiones, para compararlas después con la matriz de CPU
 python scripts/matriz/gpu_generar_matriz.py --tipo float64
 python scripts/matriz/gpu_generar_matriz.py --tipo float32

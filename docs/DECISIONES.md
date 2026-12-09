@@ -170,7 +170,8 @@ del script, que es la referencia: las del prototipo eran 0,015 (diferencia de la
 **Justificación.** Así la comparación de tiempos es entre el mismo algoritmo en psi y Hu. La
 búsqueda de vecinas es distinta en cada versión y se compara con las cuatro líneas base (bucles,
 fuerza bruta, listas de celdas y cKDTree) en el banco de pruebas. La matriz en CPU usa cKDTree con
-1 hilo, así que t_arbol, t_d1, t_vecinos_psi y t_vecinos_parche no son del mismo algoritmo que en GPU.
+1 hilo (por defecto y en resultados/matriz/cpu; para las medidas de tiempo, también 16), así que t_arbol,
+t_d1, t_vecinos_psi y t_vecinos_parche no son del mismo algoritmo que en GPU.
 Lo valoró el
 cotutor en la carta del 10/11/2026 (apartado 1, "Valoración general": "mismo código
 NumPy/CuPy para CPU y GPU") y en la del 12/11/2026 (apartado 2.1: "la función recibe el
@@ -189,7 +190,8 @@ módulo, numpy o cupy, como parámetro" y "garantiza una comparación equitativa
   1j es de doble precisión (cotutor, 04/12/2026). Hecho (08/12/2026): la causa real era otra. Con NumPy 2 el exp ya
   daba complex64 (el escalar 1j no fija el tipo); la subida a complex128 venía de dividir entre n_vecinas (int64).
   Ahora el complejo, el divisor y el NaN de las partículas sin vecinas siguen el tipo de entrada.
-- Parametrizar HILOS en matriz.py (ahora vale 1) para las medidas de CPU con 16 núcleos.
+- Parametrizar HILOS en matriz.py (ahora vale 1) para las medidas de CPU con 16 núcleos. Hecho (09/12/2026):
+  calcular_fila recibe hilos (>= 1, por defecto HILOS = 1), generar_matriz.py tiene --hilos y el JSON lo anota.
 
 
 **Correcciones de la revisión del cotutor** (carta del 01/12/2026; matriz.csv sale idéntica):
@@ -255,6 +257,16 @@ módulo, numpy o cupy, como parámetro" y "garantiza una comparación equitativa
     0,013 en las medias). No se amplía la tolerancia: es un resultado que se quiere ver.
   - Clasificación: la misma validación que clasificar.py (sin pesos, semilla 0) con cada matriz de GPU, comparando la
     exactitud balanceada y las predicciones de cada frame con las de CPU.
+- Medidas de tiempo CPU frente a GPU, tiempos.py y scripts/tiempos/comparar_tiempos.py (09/12/2026):
+  - CPU: slurm/cpu_tiempos.slurm en ladon_v4_short, lanzado con 1 y con 16 núcleos. OMP_NUM_THREADS,
+    OPENBLAS_NUM_THREADS y los hilos de cKDTree, iguales al número de núcleos. Escribe la matriz completa en
+    resultados/tiempos/cpu_hilos_N/ (no toca resultados/matriz/cpu/).
+  - Con varios hilos, OpenBLAS puede sumar en otro orden: la matriz se compara con resultados/matriz/cpu/matriz.csv
+    (cpu_matriz.slurm: cKDTree con 1 hilo y BLAS con 4, o la calculada en local) con tolerancia (rtol y
+    atol 1e-9) y se anota la diferencia máxima (comprobar_matriz.txt), en lugar de exigir que sea idéntica.
+  - Por etapa: media y mediana por frame, total y aceleración (total de la CPU / total de la GPU) de cada GPU
+    frente a cada CPU. t_arbol y t_copia no tienen aceleración propia, pero entran en el total. La lectura de los
+    ficheros va aparte.
 
 ## 5. Dónde se buscan las vecinas de psi y las del parche (30/11/2026)
 
@@ -286,6 +298,10 @@ Las medidas locales se hacen en un portátil con un i7-1255U: 10 núcleos físic
 12 hilos. Desde WSL se ven 6 núcleos, así que de la CPU solo se guardan en
 matriz_parametros.json el modelo y los hilos lógicos. También se guardan las variables
 OMP_NUM_THREADS y OPENBLAS_NUM_THREADS.
+
+En Ladón (09/12/2026), las medidas de CPU van en ladon_v4_short y el modelo queda en el JSON de parámetros y en
+lscpu.txt de cada medida (resultados/tiempos/cpu_hilos_N/). El del nodo de GPU queda en
+resultados/matriz/gpu/gpu_lscpu.txt (gpu_matriz.slurm), para anotar los dos si no coinciden (apartado 4).
 
 
 ## 7. Columnas de la matriz (30/11/2026)
