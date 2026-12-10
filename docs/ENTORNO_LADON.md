@@ -43,12 +43,61 @@ con el módulo `CUDA/12.9.1`. Son las mismas que en el portátil.
 
 ## 3. Trabajos de Slurm
 
-El script de CPU que se usa es `slurm/cpu_matriz.slurm` (matriz y clasificación en `ladon_v4_short`). Para la GPU
-cambian tres líneas: la partición (`gpu_v4_short`), `#SBATCH --gres=gpu:nvidia_rtx_pro_4500_blackwell:1` y
-`module load CUDA/12.9.1`. Ejemplo: `slurm/comprobar_entorno_gpu.slurm`.
+Se lanzan desde la raíz del proyecto (`~/TFG_estructuras2D`). La salida de cada trabajo queda en
+`slurm/salidas/<nombre>_N.out` (y los errores en `.err`), con N el número del trabajo.
 
-Comandos: `sbatch script.slurm` (lanzar), `squeue -u USUARIO` (ver la cola: PD espera, R ejecuta) y
-`scancel NÚMERO` (cancelar).
+| Script                        | Qué hace                                                                   | Partición        |
+| ----------------------------- | -------------------------------------------------------------------------- | ---------------- |
+| `cpu_matriz.slurm`            | Matriz de características y clasificación en CPU                           | `ladon_v4_short` |
+| `comprobar_entorno_gpu.slurm` | Comprobación del entorno de GPU (CuPy, `matmul` y `RawKernel`)             | `gpu_v4_short`   |
+| `tests_gpu.slurm`             | Tests de GPU: NumPy/CPU frente a CuPy, float64 y float32                   | `gpu_v4_short`   |
+| `gpu_matriz.slurm`            | Matriz en GPU, float64 y float32                                           | `gpu_v4_short`   |
+| `comparar_cpu_gpu.slurm`      | Matriz de CPU frente a las de GPU y clasificación (no usa la GPU)          | `ladon_v4_short` |
+| `cpu_tiempos.slurm`           | Tiempos de la matriz en CPU con 1 o 16 núcleos y comprobación de la matriz | `ladon_v4_short` |
+| `cpu_escalabilidad.slurm`     | Escalabilidad por mosaico en CPU con 1 o 16 núcleos                        | `ladon_v4_short` |
+| `gpu_escalabilidad.slurm`     | Escalabilidad por mosaico en GPU, float64 y float32                        | `gpu_v4_short`   |
+
+Los de GPU usan siempre la RTX PRO 4500 Blackwell y el módulo `CUDA/12.9.1`.
+
+Orden de lanzamiento de la parte de GPU (`sbatch` responde `Submitted batch job N`):
+
+```bash
+# 1. Tests de GPU
+sbatch slurm/tests_gpu.slurm
+# 2. Matriz en GPU, cuando pasen los tests (N = número del paso 1), y comparación con la de CPU,
+#    cuando termine la matriz (M = número de gpu_matriz)
+sbatch --dependency=afterok:N slurm/gpu_matriz.slurm
+sbatch --dependency=afterok:M slurm/comparar_cpu_gpu.slurm
+# 3. Tiempos de la matriz en CPU, con 1 núcleo y con 16
+sbatch --cpus-per-task=1 slurm/cpu_tiempos.slurm
+sbatch slurm/cpu_tiempos.slurm
+# 4. Escalabilidad en CPU, con 1 núcleo y con 16
+sbatch --cpus-per-task=1 slurm/cpu_escalabilidad.slurm
+sbatch slurm/cpu_escalabilidad.slurm
+# 5. Escalabilidad en GPU, float64 y float32
+sbatch slurm/gpu_escalabilidad.slurm
+# 6. Cuando terminen los pasos 2 a 5: tablas y figuras (segundos, en el nodo de entrada)
+python scripts/tiempos/comparar_tiempos.py
+python scripts/tiempos/comparar_escalabilidad.py
+```
+
+- `--dependency=afterok:N`: el trabajo espera en la cola hasta que el trabajo N termine sin error; si N falla, no
+  se ejecuta (lo mismo con M). `comparar_cpu_gpu.slurm` necesita además la matriz y las predicciones de `cpu_matriz.slurm`.
+- `--cpus-per-task=1`: pide 1 núcleo en lugar de los 16 que piden por defecto `cpu_tiempos.slurm` y
+  `cpu_escalabilidad.slurm`. Usan los núcleos que asigna Slurm, y ese número va en el nombre de la salida
+  (`resultados/tiempos/cpu_hilos_1/`, `escalabilidad_SIGMA_cpu_hilos_1.csv`). Con el límite de 16 CPU, los
+  trabajos que no caben esperan en la cola.
+- FLUIDO (opcional, por defecto SIGMA): `sbatch --export=ALL,CLASE=FLUIDO slurm/cpu_escalabilidad.slurm` (igual con
+  `--cpus-per-task=1` y con `gpu_escalabilidad.slurm`), y después
+  `python scripts/tiempos/comparar_escalabilidad.py --clase FLUIDO`.
+
+Para vigilar los trabajos:
+
+```bash
+squeue -u USUARIO                          # cola: PD espera, R se ejecuta
+tail -f slurm/salidas/gpu_matriz_N.out     # salida de un trabajo mientras se ejecuta (Ctrl+C para salir)
+scancel N                                  # cancelar el trabajo N
+```
 
 ## 4. Pruebas realizadas
 
