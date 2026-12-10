@@ -267,6 +267,27 @@ módulo, numpy o cupy, como parámetro" y "garantiza una comparación equitativa
   - Por etapa: media y mediana por frame, total y aceleración (total de la CPU / total de la GPU) de cada GPU
     frente a cada CPU. t_arbol y t_copia no tienen aceleración propia, pero entran en el total. La lectura de los
     ficheros va aparte.
+- Escalabilidad por mosaico, escalabilidad.py y scripts/tiempos/ (10/12/2026):
+  - Frame: el último del fichero de SIGMA con menor presión y temperatura, sin los de compresión
+    (movie-l1.40-SIG-p10-T0.1.nc, N = 2048; el mismo criterio que psi_un_frame.py). FLUIDO, opcional (--clase).
+  - Mosaico: m x m copias desplazadas (a·Lx, b·Ly) en una caja m·L, con m = 1, 2, 4, 8, 16, 24 y 32.
+  - Para cada m, un cálculo de calentamiento sin medir y 3 repeticiones. Se resume con la mediana por frame, y la
+    aceleración es el cociente de medianas (tiempos.aceleraciones con campo = "mediana_ms").
+  - Hu por lotes también en CPU (matriz.calcular_fila recibe lote; None = todas, y matriz.csv no cambia), con el
+    mismo lote que en GPU (65 536). Sin lotes, con 2,1M partículas ocuparían ~84 GB: las imágenes son ~16 GB
+    (8 kB por partícula), pero imagenes_parche crea además dx, dy, gx y gy (~40 kB por partícula en total). La función de lote
+    es una sola, momentos_hu.filas_lote (antes _lote, y una copia _filas en gpu_matriz).
+  - Memoria en CPU (pico del proceso, medido en local): 3,1 GB con m = 16; la búsqueda de vecinas ocupa ~3,5 kB por
+    partícula y el lote de Hu ~2,5 GB, así que con m = 32 se esperan ~10 GB. cpu_escalabilidad.slurm pide 24G.
+    En GPU (32 GB) caben las tablas de vecinas (~2 GB con m = 32) y el lote; el nodo pide 16G de RAM. La columna
+    gpu_memoria_pool_mb es la memoria que tiene reservada el memory pool de CuPy al terminar cada repetición: como
+    el pool guarda los bloques liberados, es aproximadamente el máximo usado hasta entonces (no el instante).
+  - El tiempo de Hu en CPU depende del lote (con m = 16, 25,5 s con 65 536 y 20,8 s con 8 192, en local): se usa
+    el mismo en CPU y GPU.
+  - Comprobación (informativa): diferencia de las características de cada m con las de m = 1, y valores por encima
+    de comparacion.TOLERANCIAS. En float64 sale ~1e-13 (en local, hasta m = 16). En float32 se espera que la
+    diferencia crezca con m: las coordenadas llegan a ~m·L (~32 veces la caja) y las distancias pierden precisión.
+    No se trata como fallo: se muestra por m para ver cómo crece.
 
 ## 5. Dónde se buscan las vecinas de psi y las del parche (30/11/2026)
 

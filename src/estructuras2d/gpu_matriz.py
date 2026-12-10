@@ -18,7 +18,6 @@ Se ejecuta en: GPU (CuPy).
 """
 
 import time
-from dataclasses import replace
 from functools import partial
 
 import cupy as cp
@@ -37,12 +36,6 @@ LOTE = 65536        # partículas por lote de Hu: unos 2,5 GB en float64 (ver mo
 def _sincronizar():
     """Espera a que la GPU termine todo lo pendiente (para que los tiempos sean reales)"""
     cp.cuda.Device().synchronize()
-
-
-def _filas(vecinos, inicio, fin):
-    """Copia de vecinos con solo las filas inicio..fin-1 (vistas, sin copiar los datos)"""
-    return replace(vecinos, indices=vecinos.indices[inicio:fin], desplazamientos=vecinos.desplazamientos[inicio:fin],
-                   distancias=vecinos.distancias[inicio:fin], mascara=vecinos.mascara[inicio:fin])
 
 
 def buscar_vecinos_psi(posiciones, caja, d1, factor_rc=FACTOR_RC):
@@ -109,7 +102,7 @@ def calcular_fila(config, tipo=np.float64, lote=LOTE, factor_rc=FACTOR_RC, radio
     tiempos["t_resumen_hu"] = 0.0
     for inicio in range(0, n, lote):
         fin = min(inicio + lote, n)
-        parte = _filas(vecinos_parche, inicio, fin)
+        parte = mh.filas_lote(vecinos_parche, inicio, fin)
 
         t0 = time.perf_counter()
         imagenes = mh.imagenes_parche(parte, d1, radio_parche, sigma, margen, pixeles, xp=cp)  # comprueba el radio
@@ -163,3 +156,10 @@ def parametros_gpu(tipo, lote):
         "cuda_runtime": cp.cuda.runtime.runtimeGetVersion(),
         "cuda_driver": cp.cuda.runtime.driverGetVersion(),
     }
+
+
+def memoria_gpu():
+    """Diccionario {"gpu_memoria_pool_mb": memoria de la GPU reservada por el pool de memoria de CuPy, en MB}
+        El pool guarda los bloques liberados para reutilizarlos, así que es (aproximadamente) el máximo usado hasta
+        ahora. Se usa como columnas extra en escalabilidad.medir"""
+    return {"gpu_memoria_pool_mb": cp.get_default_memory_pool().total_bytes() / 2**20}

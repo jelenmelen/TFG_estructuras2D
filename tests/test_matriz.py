@@ -190,3 +190,22 @@ def test_los_parametros_anotan_los_hilos(tmp_path):
     assert json.loads(ruta.read_text(encoding="utf-8"))["busqueda_hilos"] == mt.HILOS
     mt.guardar_parametros(ruta, 3, 0.5, hilos=16)
     assert json.loads(ruta.read_text(encoding="utf-8"))["busqueda_hilos"] == 16
+
+
+# ---------------------------------------------------------------------------------------
+#   LOTES DE HU
+# ---------------------------------------------------------------------------------------
+@pytest.mark.parametrize("lote", [700, 2048, 5000])     # varios lotes (el último incompleto), uno justo y otro mayor que N
+def test_con_lotes_da_lo_mismo(carpeta_datos, lote):
+    c = _frame_h(carpeta_datos)
+    sin_lote, tiempos_sin = mt.calcular_fila(c)
+    con_lote, tiempos_con = mt.calcular_fila(c, lote=lote)
+    assert list(tiempos_con) == list(tiempos_sin)
+    for nombre in mt.nombres_columnas():
+        assert con_lote[nombre] == pytest.approx(sin_lote[nombre], rel=1e-12, abs=1e-12)
+
+
+@pytest.mark.parametrize("lote", [0, -5])
+def test_lote_menor_que_uno_da_error(lote):
+    with pytest.raises(ValueError):
+        mt.calcular_fila(None, lote=lote)       # el error salta antes de usar la configuración

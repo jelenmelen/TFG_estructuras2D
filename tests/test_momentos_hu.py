@@ -240,3 +240,14 @@ def test_lote_no_valido(lote):
     vec, d1 = _parche(agitar(red_cuadrada(12), 0.08))
     with pytest.raises(ValueError):
         mh.valores_hu(vec, d1, lote=lote)
+
+
+def test_filas_lote_son_vistas_de_las_filas_pedidas():
+    vec, _ = _parche(agitar(red_cuadrada(12), 0.08))
+    parte = mh.filas_lote(vec, 10, 25)
+    assert parte.mascara.shape[0] == 15
+    np.testing.assert_array_equal(parte.indices, vec.indices[10:25])
+    np.testing.assert_array_equal(parte.desplazamientos, vec.desplazamientos[10:25])
+    np.testing.assert_array_equal(parte.distancias, vec.distancias[10:25])
+    np.testing.assert_array_equal(parte.mascara, vec.mascara[10:25])
+    assert np.shares_memory(parte.desplazamientos, vec.desplazamientos)     # sin copiar los datos

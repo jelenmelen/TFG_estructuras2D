@@ -6,7 +6,8 @@ en segundos) y las resume:
     - leer_tiempos: claves "fichero|frame" y tiempos de cada etapa
     - alinear_tiempos: todas las configuraciones con los mismos frames, en el mismo orden
     - resumir_tiempos: por etapa y en total, media y mediana por frame (ms) y total (s)
-    - aceleraciones: total de la CPU / total de la GPU, en las etapas que existen en las dos y en el total
+    - aceleraciones: CPU / GPU del total (o de la media o la mediana por frame), en las etapas que existen en las
+      dos y en el total
     - etapas y texto_tabla: lista de etapas de todas las configuraciones y tabla de texto
 
 t_arbol (solo CPU) y t_copia (solo GPU) no tienen aceleración propia, pero entran en el total de cada frame.
@@ -94,15 +95,17 @@ def _estadisticos(valores):
     }
 
 
-def aceleraciones(resumen_cpu, resumen_gpu):
-    """Total de la CPU / total de la GPU en cada etapa que está en los dos resúmenes (y en el total)
+def aceleraciones(resumen_cpu, resumen_gpu, campo="total_s"):
+    """CPU / GPU del campo elegido en cada etapa que está en los dos resúmenes (y en el total)
+        campo: "total_s" (los dos con los mismos frames) o "media_ms" / "mediana_ms" (por frame; en la
+        escalabilidad, donde el número de repeticiones puede ser distinto)
         Si la GPU tarda 0 en una etapa, la aceleración es infinita"""
     resultado = {}
     for etapa in resumen_cpu:
         if etapa not in resumen_gpu:
             continue
-        cpu = resumen_cpu[etapa]["total_s"]
-        gpu = resumen_gpu[etapa]["total_s"]
+        cpu = resumen_cpu[etapa][campo]
+        gpu = resumen_gpu[etapa][campo]
         if gpu > 0:
             resultado[etapa] = cpu / gpu
         else:

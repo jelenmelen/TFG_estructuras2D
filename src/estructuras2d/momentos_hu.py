@@ -143,8 +143,8 @@ def resumir_valores(valores, xp=np):
     return fila
 
 
-def _lote(vecinos, inicio, fin):
-    """Copia de vecinos con solo las filas inicio..fin-1 (sin copiar los datos: son vistas)"""
+def filas_lote(vecinos, inicio, fin):
+    """Vecinos con solo las filas inicio..fin-1 (vistas: no se copian los datos)"""
     return replace(vecinos, indices=vecinos.indices[inicio:fin], desplazamientos=vecinos.desplazamientos[inicio:fin],
                    distancias=vecinos.distancias[inicio:fin], mascara=vecinos.mascara[inicio:fin])
 
@@ -166,7 +166,7 @@ def valores_hu(vecinos, d1, radio_parche=RADIO_PARCHE, sigma=SIGMA, margen=MARGE
     valores = xp.empty((n, N_HU), dtype=vecinos.desplazamientos.dtype)
     for inicio in range(0, n, lote):
         fin = min(inicio + lote, n)
-        parte = _lote(vecinos, inicio, fin)
+        parte = filas_lote(vecinos, inicio, fin)
         imagenes = imagenes_parche(parte, d1, radio_parche, sigma, margen, pixeles, comprobar=False, xp=xp)
         invariantes = momentos_hu(imagenes, xp)
         valores[inicio:fin] = log_con_signo(invariantes, xp)

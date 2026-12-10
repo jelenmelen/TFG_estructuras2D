@@ -78,15 +78,19 @@ def buscar_vecinos_parche(config, d1, radio_parche=mh.RADIO_PARCHE, buscar=v.rad
 
 
 def calcular_fila(config, factor_rc=v.FACTOR_RC, radio_parche=mh.RADIO_PARCHE, sigma=mh.SIGMA, margen=mh.MARGEN,
-                  pixeles=mh.PIXELES, buscar=v.radio_kdtree, hilos=HILOS):
+                  pixeles=mh.PIXELES, buscar=v.radio_kdtree, hilos=HILOS, lote=None):
     """Características de una configuración y tiempo de cada etapa (en segundos)
         - factor_rc: rc = factor_rc * d1
         - radio_parche, sigma, margen y pixeles: los de momentos_hu.imagenes_parche
         - buscar: función de búsqueda por radio de vecinos.py. d1 se calcula siempre con cKDTree
         - hilos: los de cKDTree en d1 y en las búsquedas (>= 1; nunca -1, que usaría todos los núcleos del nodo)
+        - lote: partículas por lote en los momentos de Hu (None = todas de una vez). Con lotes, t_imagenes,
+          t_momentos y t_resumen_hu suman los de todos los lotes, como en gpu_matriz
         - Devuelve dos diccionarios: características y tiempos"""
     if hilos < 1:
         raise ValueError(f"hilos debe ser al menos 1 (es {hilos})")
+    if lote is not None and lote < 1:
+        raise ValueError(f"lote = {lote} no vale: debe ser al menos 1 (o None)")
     tiempos = {}
 
     t0 = time.perf_counter()
@@ -116,21 +120,38 @@ def calcular_fila(config, factor_rc=v.FACTOR_RC, radio_parche=mh.RADIO_PARCHE, s
     t1 = time.perf_counter()
     tiempos["t_vecinos_parche"] = t1 - t0
 
-    t0 = time.perf_counter()
-    imagenes = mh.imagenes_parche(vecinos_parche, d1, radio_parche, sigma, margen, pixeles)
-    t1 = time.perf_counter()
-    tiempos["t_imagenes"] = t1 - t0
+    # por lotes: cada etapa se mide en cada lote y se suma (sin lote, un solo lote con todas las partículas)
+    n = config.n_particulas
+    if lote is None:
+        lote = max(n, 1)
+    valores = np.empty((n, mh.N_HU))
+    tiempos["t_imagenes"] = 0.0
+    tiempos["t_momentos"] = 0.0
+    tiempos["t_resumen_hu"] = 0.0
+    for inicio in range(0, n, lote):
+        fin = min(inicio + lote, n)
+        parte = mh.filas_lote(vecinos_parche, inicio, fin)
+
+        t0 = time.perf_counter()
+        imagenes = mh.imagenes_parche(parte, d1, radio_parche, sigma, margen, pixeles)     # comprueba el radio
+        t1 = time.perf_counter()
+        tiempos["t_imagenes"] += t1 - t0
+
+        t0 = time.perf_counter()
+        invariantes = mh.momentos_hu(imagenes)
+        t1 = time.perf_counter()
+        tiempos["t_momentos"] += t1 - t0
+
+        t0 = time.perf_counter()
+        valores[inicio:fin] = mh.log_con_signo(invariantes)
+        t1 = time.perf_counter()
+        tiempos["t_resumen_hu"] += t1 - t0
+        del imagenes            # libera la memoria del lote antes del siguiente
 
     t0 = time.perf_counter()
-    invariantes = mh.momentos_hu(imagenes)
-    t1 = time.perf_counter()
-    tiempos["t_momentos"] = t1 - t0
-
-    t0 = time.perf_counter()
-    valores = mh.log_con_signo(invariantes)
     caracteristicas.update(mh.resumir_valores(valores))
     t1 = time.perf_counter()
-    tiempos["t_resumen_hu"] = t1 - t0
+    tiempos["t_resumen_hu"] += t1 - t0
 
     return caracteristicas, tiempos
 

@@ -196,3 +196,11 @@ def test_comprobar_matriz_sin_referencia(tmp_path):
     orden = [sys.executable, str(SCRIPT_COMPROBAR), "--matriz", str(matriz), "--referencia", str(tmp_path / "no.csv")]
     resultado = subprocess.run(orden, capture_output=True, text=True, check=True)
     assert "No se compara" in resultado.stdout
+
+
+def test_aceleracion_con_las_medianas():
+    # con otro número de repeticiones el total no sirve, la mediana sí
+    resumen_cpu = tp.resumir_tiempos({"t_psi": np.array([1.0, 1.0, 1.0])})
+    resumen_gpu = tp.resumir_tiempos({"t_psi": np.array([0.1])})
+    assert tp.aceleraciones(resumen_cpu, resumen_gpu)["t_psi"] == pytest.approx(30.0)
+    assert tp.aceleraciones(resumen_cpu, resumen_gpu, "mediana_ms")["t_psi"] == pytest.approx(10.0)
