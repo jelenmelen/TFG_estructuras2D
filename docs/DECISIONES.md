@@ -210,7 +210,7 @@ módulo, numpy o cupy, como parámetro" y "garantiza una comparación equitativa
   La clasificación se separa en sin_pesos/, balanced/ y fallos/.
 - CPU y GPU solo se separan en la matriz (resultados/matriz/cpu y resultados/matriz/gpu), porque es lo único que se
   calcula dos veces. La validación, la clasificación y los análisis se hacen una vez, a partir de la matriz.
-- Los scripts de GPU irán en la carpeta de su etapa con el prefijo gpu_ (por ejemplo
+- Los scripts de GPU van en la carpeta de su etapa con el prefijo gpu_ (por ejemplo
   scripts/matriz/gpu_generar_matriz.py), como los módulos de src/.
 - Antes, resultados/cpu/ mezclaba matriz, clasificación, fallos y tiempos, y scripts/ era una lista plana.
 
