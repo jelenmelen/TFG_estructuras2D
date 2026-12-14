@@ -106,13 +106,47 @@ también se dibuja en su parche (está a distancia 0, menor que R).
 
 **Limitaciones:**
 - La ventana es distinta de la de la carta. El cotutor la ha aprobado (01/12/2026).
-- R, P y σg son valores de partida: falta explorar R = 1,5; 2,5; 3,5 (por d1) y
-  P = 16, 32, 64.
+- σg es un valor de partida y no se ha explorado. R y P, sí (abajo).
 - La Memoria de Seguimiento (v7) describe un histograma 2D suavizado: hay que
-  actualizar ese apartado en la memoria final.
+  actualizar ese apartado en la memoria final. Hecho (14/12/2026): la memoria final describe las gaussianas y la
+  ventana ampliada.
 
 **Para la memoria.** En φ5–φ7 el signo cambia con facilidad de una partícula a otra y por
-eso su desviación es grande.
+eso su desviación es grande. Figuras: resultados/validacion/parches_por_clase.png (un parche por clase) y
+parches_ventana.png (ventana [-R, R] frente a la ampliada), de scripts/validacion/figura_parches.py.
+
+**Sensibilidad a R y P** (14/12/2026; carta del 10/11, apartado 3.3). R = 1,5; 2,5; 3,5 (por d1) y P = 16, 32, 64, con
+σg = 0,35·d1 y la ventana ampliada; los 1133 frames. Generado con scripts/validacion/sensibilidad_hu.py, en
+resultados/validacion/sensibilidad_hu.txt. La combinación de referencia (2,5; 32) da exactamente las columnas de Hu de
+matriz.csv y los mismos fallos que clasificar.py. Cambio: abs(x − x_ref) / desviación de x_ref entre frames, mediana
+entre frames, peor de las 14 características. Giro: como arriba (0,4 rad), peor clase e invariante. Fallos de 1133
+solo con Hu (kNN / RF / SVM / MLP).
+
+  | R/d1 | P  | σg/Δx | Cambio | Giro   | Fallos          | Tiempo Hu |
+  | ---- | -- | ----- | ------ | ------ | --------------- | --------- |
+  | 1,5  | 16 | 1,10  | 0,87   | 5,5 %  | 3 / 0 / 1 / 1   | 32 s      |
+  | 1,5  | 32 | 2,20  | 0,86   | 6,7 %  | 3 / 0 / 1 / 1   | 63 s      |
+  | 1,5  | 64 | 4,39  | 0,86   | 7,0 %  | 3 / 0 / 1 / 1   | 163 s     |
+  | 2,5  | 16 | 0,79  | 0,05   | 1,7 %  | 1 / 27 / 1 / 1  | 59 s      |
+  | 2,5  | 32 | 1,58  | 0      | 2,2 %  | 1 / 15 / 1 / 1  | 111 s     |
+  | 2,5  | 64 | 3,15  | 0,00   | 2,4 %  | 1 / 15 / 1 / 1  | 283 s     |
+  | 3,5  | 16 | 0,62  | 1,41   | 12,8 % | 3 / 2 / 2 / 12  | 115 s     |
+  | 3,5  | 32 | 1,23  | 1,42   | 2,4 %  | 3 / 3 / 3 / 8   | 191 s     |
+  | 3,5  | 64 | 2,46  | 1,42   | 2,9 %  | 3 / 3 / 3 / 8   | 459 s     |
+
+- σg/Δx = 0,35·P / (2(R/d1 + 1,05)) no depende de d1 (momentos_hu.sigma_en_pixeles). Baja de un píxel con P = 16 y
+  R = 2,5 o 3,5. El aliasing que avisó el cotutor solo se ve con 0,62 (R = 3,5, P = 16): el error al girar pasa a
+  12,8 % (φ5 en H), frente a 2,4 % con P = 32. Con 0,79 (R = 2,5, P = 16) el error al girar no sube (1,7 %); la
+  diferencia (1,7 % frente a 2,2 %) es pequeña y la prueba de giro usa un solo frame por clase y un solo ángulo, así
+  que no se considera significativa.
+- P casi no cambia las características: con R = 2,5, como mucho 0,05 desviaciones (mediana) con P = 16 y 0,00 con
+  P = 64. Pasar de 32 a 64 multiplica el tiempo por ~2,5 sin cambiar nada. Con P = 16 RF falla 27 frames en vez de 15.
+- R sí las cambia (0,9 desviaciones con 1,5 y 1,4 con 3,5; hasta 12 en algún frame): son otros descriptores, no ruido.
+  Con R = 1,5 el error al girar sube a 5,5–7 % (φ7 en SIGMA).
+- Clasificación: con R = 1,5 RF no falla ningún frame (15 con R = 2,5); con R = 3,5 fallan los cuatro (2–12, MLP el
+  que más). kNN, SVM y MLP con R ≤ 2,5 se quedan en 1–3 fallos. Son diferencias de pocos frames, con 21 series y una
+  semilla, y elegir R por estos resultados sería elegirlo mirando la prueba: los parámetros no se cambian
+  (R = 2,5·d1, P = 32) salvo que lo decida el cotutor.
 
 
 ## 3. Cálculo de los momentos de Hu (30/11/2026)

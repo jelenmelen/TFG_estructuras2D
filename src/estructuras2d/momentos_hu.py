@@ -35,6 +35,13 @@ def _comprobar_radio(vecinos, radio, xp):
         raise ValueError(f"Hay vecinas a más de {radio:.3f}: hay que buscarlas con radio radio_parche * d1")
 
 
+def sigma_en_pixeles(radio_parche=RADIO_PARCHE, pixeles=PIXELES, sigma=SIGMA, margen=MARGEN):
+    """Anchura de la gaussiana en píxeles, sigma / lado del píxel, con la ventana [-(R + margen*sigma), R + margen*sigma]
+        No depende de d1, porque todo va en unidades de d1. Por debajo de 1 la gaussiana queda mal muestreada"""
+    lado = 2 * (radio_parche + margen * sigma) / pixeles
+    return sigma / lado
+
+
 def imagenes_parche(vecinos, d1, radio_parche=RADIO_PARCHE, sigma=SIGMA, margen=MARGEN, pixeles=PIXELES,
                     comprobar=True, xp=np):
     """Imagen del parche de cada partícula: array (N, P, P), con la y en las filas y la x en las columnas

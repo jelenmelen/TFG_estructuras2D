@@ -45,6 +45,8 @@ python scripts/datos/dibujar_redes.py             # figura de las redes de prueb
 python scripts/validacion/g_r.py                  # g(r) y comparación de criterios (unos 3 minutos)
 python scripts/validacion/validar_vecinas.py      # vecinas por clase en el último frame (decisión 1)
 python scripts/validacion/validar_hu.py           # giro del parche y precisión de los momentos de Hu (decisiones 2 y 3)
+python scripts/validacion/sensibilidad_hu.py      # Hu con R = 1,5; 2,5; 3,5 (por d1) y P = 16, 32, 64 (decisión 2; ~1 h, --cada N)
+python scripts/validacion/figura_parches.py       # figuras de un parche por clase y de la ventana de la imagen
 python scripts/matriz/generar_matriz.py           # matriz de características (unos 2 minutos; --hilos N y --salida DIR)
 python scripts/matriz/ver_matriz.py               # figuras de la matriz
 python scripts/matriz/comparar_caminos.py         # transformadores frente a la matriz (unos 4 minutos)
@@ -97,6 +99,7 @@ TFG_estructuras2D/
 │   ├── test_vecinos.py                búsqueda de vecinas
 │   ├── test_parametros_orden.py       psi_k y valores de referencia
 │   ├── test_momentos_hu.py            momentos de Hu
+│   ├── test_sensibilidad_hu.py        sigma en píxeles y funciones de sensibilidad_hu.py
 │   ├── test_matriz.py                 matriz de características
 │   ├── test_comparacion.py            comparación de matrices
 │   ├── test_tiempos.py                tiempos por etapa y aceleraciones
@@ -115,7 +118,9 @@ TFG_estructuras2D/
 │   ├── validacion/
 │   │   ├── g_r.py                     g(r) por clase y comparación de criterios
 │   │   ├── validar_vecinas.py         vecinas por clase con el radio de corte (decisión 1)
-│   │   └── validar_hu.py              giro del parche y precisión de Hu (decisiones 2 y 3)
+│   │   ├── validar_hu.py              giro del parche y precisión de Hu (decisiones 2 y 3)
+│   │   ├── sensibilidad_hu.py         sensibilidad de Hu a R y P (decisión 2)
+│   │   └── figura_parches.py          un parche por clase y ventana de la imagen
 │   ├── matriz/
 │   │   ├── generar_matriz.py          matriz de características, tiempos y parámetros
 │   │   ├── gpu_generar_matriz.py      lo mismo en GPU (float64 y float32)
@@ -150,7 +155,7 @@ TFG_estructuras2D/
 ├── datos/                             ficheros .nc (no se suben al repositorio)
 ├── resultados/                        salidas generadas (no se suben al repositorio)
 │   ├── datos/                         inventario
-│   ├── validacion/                    g(r), redes y tablas de las decisiones 1 a 3
+│   ├── validacion/                    g(r), redes, tablas de las decisiones 1 a 3, sensibilidad de Hu y parches
 │   ├── matriz/
 │   │   ├── cpu/                       matriz, tiempos y parámetros en CPU
 │   │   ├── gpu/                       lo mismo en GPU (float64 y float32)
