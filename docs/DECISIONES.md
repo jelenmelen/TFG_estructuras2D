@@ -370,7 +370,8 @@ Una fila por frame (1133) y 33 columnas:
 N, la densidad, la caja y d1 no se usan como características, porque serían un atajo para el
 clasificador.
 
-El histograma de |psi6| no entra en esta matriz: va al conjunto ampliado (cotutor, 01/12/2026).
+El histograma de |psi6| no entra en esta matriz: va al conjunto ampliado (cotutor, 01/12/2026). Hecho (14/12/2026):
+está en el conjunto ampliado de la decisión 9.
 
 
 ## 8. Clasificación con scikit-learn (01/12/2026)
@@ -439,3 +440,95 @@ permiten ordenar los clasificadores.
 - Efecto en la clasificación (22 series frente a 21; los resultados con 22 se guardan fuera del repositorio): las 1133
   predicciones de cada una de las 18 combinaciones (12 sin pesos y 6 con 'balanced') son idénticas, y por tanto la
   exactitud balanceada y los fallos de la tabla de arriba también. analizar_fallos.py da lo mismo.
+
+
+## 9. Conjunto ampliado y selección de características (14/12/2026)
+
+Objetivo 8; cartas del cotutor del 12/11 (apartados 2.2 y 2.3) y del 01/12 (punto 2). La matriz base (26 columnas) y
+matriz.csv no cambian.
+
+**Conjunto ampliado** (ampliada.py; scripts/matriz/generar_matriz_ampliada.py, en resultados/matriz/ampliada/):
+349 candidatas por frame.
+- psi_k con rc = 1,25, 1,3 y 1,4 · d1 (los factores de la comprobación con g(r), decisión 1) y k = 3, 4, 5, 6, 7, 8,
+  10 y 12. De |psi_k(j)|: media, desviación, global y percentiles 10, 25, 50, 75 y 90 (192 columnas).
+- Hu con R = 1,5, 2,5 y 3,5 · d1 y P = 32 (P casi no cambia nada, decisión 2). De cada invariante tras el logaritmo
+  con signo: media, desviación y los mismos percentiles (147).
+- Histograma de |psi6| con rc = 1,3 · d1: fracción de partículas (con vecinas) en 10 tramos iguales de [0, 1] (10).
+  Es intensivo: no depende de N.
+- Ningún NaN ni infinito y ninguna columna constante en los 1133 frames. Las 26 columnas comunes con la matriz base
+  son idénticas (diferencia 0). Unos 8 minutos.
+
+**Selección** (seleccion.py; scripts/clasificacion/seleccionar.py, en resultados/clasificacion/seleccion/):
+- Selectores de scikit-learn tal cual, como pasos del Pipeline VarianceThreshold → StandardScaler → selector →
+  clasificador. Todo se ajusta solo con las series de entrenamiento de cada partición (carta del 12/11), con la misma
+  validación que la decisión 8: LeaveOneGroupOut por series y, dentro, StratifiedGroupKFold(3) con exactitud
+  balanceada. El número de columnas (5, 10, 20 o 40) se elige en la validación interna junto con los
+  hiperparámetros del clasificador. "completo" usa todas las columnas que no son constantes en el entrenamiento.
+  - Filtro: SelectKBest(f_classif).
+  - Envolvente: RFE con regresión logística (quita el 10 % de las columnas de partida en cada paso).
+  - Integrado: SelectFromModel con random forest (300 árboles, semilla 0), las más importantes.
+- VarianceThreshold va dentro del Pipeline en vez de quitar antes las columnas constantes, para que también eso se
+  decida solo con el entrenamiento.
+- **Por qué no SequentialFeatureSelector**: su validación interna no recibe las series sin activar el metadata routing
+  de scikit-learn, así que mezclaría frames de una misma serie entre entrenamiento y validación y premiaría columnas
+  que reconocen series. Además, con 349 candidatas prueba cada columna en cada paso: unas 4 horas con kNN y mucho más
+  con SVM o MLP. RFE no tiene validación interna propia (no hay fuga) y con regresión logística es rápido; con random
+  forest repetiría el criterio del integrado.
+- Pipeline con caché (memory) para no reajustar el selector con cada combinación de hiperparámetros del clasificador.
+  36 minutos en total (estimado antes: unos 40).
+
+**Resultados** (fallos de 1133; entre paréntesis, columnas usadas, media por partición):
+
+  |               | base (26) | completo (349) | filtro    | envolvente | integrado  |
+  | ------------- | --------- | -------------- | --------- | ---------- | ---------- |
+  | kNN           | 1         | 0              | 0 (6,0)   | 1 (14,3)   | 0 (7,6)    |
+  | Random forest | 0         | 0              | 0 (10,2)  | 0 (11,2)   | 0 (9,8)    |
+  | SVM           | 11        | 0              | 0 (12,1)  | 6 (9,8)    | 0 (11,4)   |
+  | MLP           | 1         | 1              | 0 (6,2)   | 3 (10,0)   | 0 (12,4)   |
+
+- Con 6–12 columnas elegidas por el filtro o el integrado se aciertan los 1133 frames con los cuatro clasificadores:
+  como con las 349 (que fallan 1 con MLP). El envolvente (con regresión logística, que no es el clasificador final) es el peor.
+- El completo frente a la base: solo cambian kNN (1 → 0) y SVM (11 → 0; los 11 fallos de la base venían de un empate en la
+  validación interna, decisión 8). Son diferencias de pocos frames: no permiten decir que el ampliado clasifique mejor.
+
+**Estabilidad** (veces que se elige cada columna en las 21 particiones; seleccion.txt y seleccion_frecuencias.png):
+- Filtro: muy estable. psi6 global con los tres rc y la fracción de partículas con |psi6| ≥ 0,9 (último tramo del
+  histograma) en 20–21 de 21 con los cuatro clasificadores, y psi4 global (rc = 1,25) en 17–20. De 4 a 6 columnas en
+  al menos el 90 % de las particiones, de 20 a 43 distintas.
+- Envolvente: los tramos del histograma (03 y 06 en 18–20 de 21; 05, 01 y 02 algo menos) y la desviación de φ2 con
+  R = 1,5 (17–18). Solo 1 o 2 columnas en al menos el 90 %, de 34 a 50 distintas.
+- Integrado: psi6 con rc = 1,4 (p90, media, global y p75, en 14–18 de 21) y psi8 con rc = 1,25 (p50 y p90). Casi
+  ninguna llega al 90 % (0 o 1), de 23 a 44 distintas.
+- Por descriptor (no por columna), en al menos el 90 % de las particiones: psi6 y el histograma siempre en el filtro
+  (y psi4 con random forest y SVM), el histograma en el envolvente, y psi6 en el integrado (y psi8 con SVM y MLP). El
+  resto varía: de 4 a 6 descriptores distintos en el filtro, de 7 a 10 en el integrado y de 11 a 14 en el envolvente.
+- Una causa probable de que cambien las columnas del envolvente y el integrado es que hay muchas casi iguales (el mismo
+  descriptor con tres rc, o la media y los percentiles). No se ha medido la correlación entre ellas.
+
+**Sentido físico** (mediana por clase en los 1133 frames; FLUIDO / SQ / H / SIGMA / HEX):
+- psi6 global (rc = 1,3): 0,02 / 0,00 / 0,58 / 0,00 / 0,98. Separa HEX, y también H de SIGMA, que
+  tienen las dos 5 vecinas: en H los psi6 de las partículas tienen una orientación común (el global es alto) y en SIGMA se
+  cancelan.
+- Fracción con |psi6| ≥ 0,9 (tramo 09): 0,08 / 0 / 0 / 0 / 1,00. Es HEX.
+- psi4 global (rc = 1,25): 0,02 / 0,98 / 0,40 / 0,22 / 0,00. Es SQ, y gradúa H y SIGMA.
+- Con estas tres el filtro, que mira cada columna por separado, ya tiene los parámetros de orden de cada red.
+- Tramos del histograma que elige el envolvente: el 06 (|psi6| entre 0,6 y 0,7) es sobre todo H (0,33), pero
+  también aparece en el fluido (0,10; 0 en las demás), y el 03 (entre 0,3 y 0,4) está en el fluido (0,14) y en SIGMA (0,10). Es la forma de la distribución de |psi6|.
+- psi8 con rc = 1,25 (p50, integrado): 0,42 / 0,95 / 0,38 / 0,18 / 0,06. En la red cuadrada, con 4 vecinas a 90°,
+  psi8 vale 1 igual que psi4 (8 · 90° = 720°), como pasa con psi12: es otra forma de medir el orden cuadrado.
+- psi6 con rc = 1,4 (p90, integrado): 0,81 / 0,29 / 0,62 / 0,33 / 1,00. Separa HEX y H de SQ y SIGMA, aunque con el
+  fluido alto.
+- Hu: el filtro no lo elige nunca, y aun así no falla ningún frame, así que psi y el histograma bastan. En el
+  integrado es entre el 4 y el 13 % de las columnas elegidas. En el envolvente, en torno a la cuarta parte (sobre todo
+  φ2 y φ3 con R = 1,5 y φ6 con R = 3,5), en 18–19 de las 21 particiones.
+
+**Limitaciones:**
+- La clasificación ya está saturada con la base y con el completo: la selección no puede mejorar la exactitud; lo
+  que muestra es que bastan 5–12 columnas y cuáles.
+- En un empate, GridSearchCV se queda con la primera combinación y el número de columnas va de menor a mayor
+  (5, 10, 20, 40): con la validación interna saturada tiende a quedarse con 5. Es una consecuencia del desempate,
+  no una prueba de que 5 sea el óptimo.
+- La frecuencia de cada columna depende de qué otras columnas casi iguales haya en el conjunto: hay que leerla por
+  descriptor además de por columna.
+- El envolvente usa regresión logística para ordenar las columnas, no el clasificador final.
+- 21 series y una semilla, como en la decisión 8.

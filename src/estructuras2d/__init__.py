@@ -16,5 +16,7 @@ Módulos (los gpu_* son solo de GPU; periodicidad, parametros_orden y momentos_h
   distribucion_radial -> g(r) y comprobación del radio de corte
   transformadores     -> transformadores de scikit-learn (psi y Hu)
   clasificacion       -> clasificadores, validación por series y métricas
+  ampliada            -> conjunto ampliado de características (candidatas para la selección)
+  seleccion           -> selectores de scikit-learn y frecuencia de cada columna
   redes               -> redes perfectas para las pruebas
 """

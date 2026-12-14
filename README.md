@@ -52,6 +52,8 @@ python scripts/matriz/ver_matriz.py               # figuras de la matriz
 python scripts/matriz/comparar_caminos.py         # transformadores frente a la matriz (unos 4 minutos)
 python scripts/clasificacion/clasificar.py        # clasificación por series (unos 8 minutos; --balanced: con pesos de clase)
 python scripts/clasificacion/analizar_fallos.py   # análisis de los fallos y de los frames repetidos
+python scripts/matriz/generar_matriz_ampliada.py  # conjunto ampliado de candidatas (unos 10 minutos)
+python scripts/clasificacion/seleccionar.py       # selección de características sobre el conjunto ampliado (--particiones N para estimar)
 python scripts/tiempos/psi_un_frame.py            # psi_k por clase y tiempos de la búsqueda de vecinas
 python scripts/tiempos/escalabilidad.py           # escalabilidad por mosaico en CPU (--hilos, --clase, --m, --repeticiones)
 ```
@@ -91,6 +93,8 @@ TFG_estructuras2D/
 │   ├── distribucion_radial.py         g(r) y comprobación del radio de corte
 │   ├── transformadores.py             transformadores de scikit-learn (psi y Hu)
 │   ├── clasificacion.py               clasificadores, validación por series y métricas
+│   ├── ampliada.py                    conjunto ampliado de características (candidatas para la selección)
+│   ├── seleccion.py                   selectores de scikit-learn y frecuencia de cada columna
 │   └── redes.py                       redes perfectas para las pruebas
 ├── tests/
 │   ├── conftest.py                    dónde están los datos
@@ -107,6 +111,8 @@ TFG_estructuras2D/
 │   ├── test_distribucion_radial.py    g(r) y comparación de criterios
 │   ├── test_transformadores.py        transformadores
 │   ├── test_clasificacion.py          validación por series y métricas
+│   ├── test_ampliada.py               conjunto ampliado (histograma, percentiles y columnas comunes)
+│   ├── test_seleccion.py              selectores con datos sintéticos
 │   ├── test_gpu_compartidos.py        NumPy frente a CuPy en los módulos compartidos (solo con GPU)
 │   ├── test_gpu_vecinos.py            búsqueda de vecinas en GPU frente a CPU (solo con GPU)
 │   ├── test_gpu_hu.py                 momentos de Hu en GPU frente a CPU (solo con GPU)
@@ -123,13 +129,15 @@ TFG_estructuras2D/
 │   │   └── figura_parches.py          un parche por clase y ventana de la imagen
 │   ├── matriz/
 │   │   ├── generar_matriz.py          matriz de características, tiempos y parámetros
+│   │   ├── generar_matriz_ampliada.py conjunto ampliado de candidatas
 │   │   ├── gpu_generar_matriz.py      lo mismo en GPU (float64 y float32)
 │   │   ├── comparar_cpu_gpu.py        matriz de CPU frente a las de GPU (diferencias y clasificación)
 │   │   ├── ver_matriz.py              figuras de la matriz por clase
 │   │   └── comparar_caminos.py        transformadores frente a la matriz
 │   ├── clasificacion/
 │   │   ├── clasificar.py              clasificación y métricas
-│   │   └── analizar_fallos.py         análisis de los fallos y de los frames repetidos
+│   │   ├── analizar_fallos.py         análisis de los fallos y de los frames repetidos
+│   │   └── seleccionar.py             selección de características (filtro, envolvente e integrado)
 │   ├── tiempos/
 │   │   ├── psi_un_frame.py            psi_k por clase y tiempos de la búsqueda de vecinas
 │   │   ├── comprobar_matriz_hilos.py  matriz con N núcleos frente a la de CPU (con tolerancia)
@@ -159,11 +167,13 @@ TFG_estructuras2D/
 │   ├── matriz/
 │   │   ├── cpu/                       matriz, tiempos y parámetros en CPU
 │   │   ├── gpu/                       lo mismo en GPU (float64 y float32)
+│   │   ├── ampliada/                  conjunto ampliado de candidatas
 │   │   └── analisis/                  figuras de la matriz, comparación de caminos y CPU frente a GPU
 │   ├── clasificacion/
 │   │   ├── sin_pesos/                 resultados principales
 │   │   ├── balanced/                  con class_weight='balanced'
-│   │   └── fallos/                    análisis de los fallos
+│   │   ├── fallos/                    análisis de los fallos
+│   │   └── seleccion/                 selección de características
 │   └── tiempos/                       psi en un frame y comparación de tiempos CPU frente a GPU
 │       ├── cpu_hilos_1/               matriz con 1 núcleo (cpu_tiempos.slurm)
 │       ├── cpu_hilos_16/              matriz con 16 núcleos

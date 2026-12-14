@@ -8,6 +8,8 @@ Validación agrupada por series:
     - externa: LeaveOneGroupOut. Cada serie se predice con un modelo entrenado con las demás
     - interna: StratifiedGroupKFold con las series de entrenamiento, para elegir los hiperparámetros
 La estandarización va dentro del Pipeline: se ajusta solo con los datos de entrenamiento de cada partición.
+Con selección de características (seleccion.py), el Pipeline lleva también VarianceThreshold y el selector, que se
+ajustan igual, solo con las series de entrenamiento.
 
 Cada prueba tiene una sola clase, así que las métricas se calculan con las predicciones de todas las particiones juntas
 
@@ -19,6 +21,7 @@ from dataclasses import dataclass
 
 import numpy as np
 from sklearn.ensemble import RandomForestClassifier
+from sklearn.feature_selection import VarianceThreshold
 from sklearn.metrics import accuracy_score, confusion_matrix, f1_score, precision_recall_fscore_support, recall_score
 from sklearn.model_selection import GridSearchCV, LeaveOneGroupOut, StratifiedGroupKFold
 from sklearn.neighbors import KNeighborsClassifier
@@ -43,7 +46,7 @@ MAX_ITER_MLP = 2000
 @dataclass
 class DatosMatriz:
     """La matriz de características leída del CSV, por columnas"""
-    X: np.ndarray               # (n_frames, 26)
+    X: np.ndarray               # (n_frames, n_características)
     etiquetas: np.ndarray
     series: np.ndarray
     ficheros: np.ndarray
@@ -52,9 +55,11 @@ class DatosMatriz:
     temperaturas: np.ndarray
 
 
-def leer_matriz(ruta):
-    """Lee matriz.csv. Error si las columnas no son las de la matriz de características"""
-    nombres = mt.nombres_columnas()
+def leer_matriz(ruta, nombres=None):
+    """Lee matriz.csv. Error si las columnas no son las de la matriz de características
+        nombres: las características que debe tener (None: las 26 de la matriz base; otras, en ampliada.py)"""
+    if nombres is None:
+        nombres = mt.nombres_columnas()
     X = []
     info = {}
     for columna in mt.COLUMNAS_INFO:
@@ -62,7 +67,7 @@ def leer_matriz(ruta):
     with open(ruta, newline="", encoding="utf-8") as f:
         lector = csv.DictReader(f)
         if lector.fieldnames != list(mt.COLUMNAS_INFO) + nombres:
-            raise ValueError(f"Las columnas de {ruta} no son las de la matriz de características")
+            raise ValueError(f"Las columnas de {ruta} no son las esperadas")
         for leida in lector:
             fila = []
             for nombre in nombres:
@@ -139,11 +144,23 @@ def puntuar(modelo, X, reales):
     }
 
 
-def crear_busqueda(nombre, semilla=0, procesos=-1, pesos=None):
-    """Búsqueda de hiperparámetros sobre estandarización + clasificador"""
+def crear_busqueda(nombre, semilla=0, procesos=-1, pesos=None, seleccion=None, memoria=None):
+    """Búsqueda de hiperparámetros sobre estandarización + clasificador
+        seleccion: None (sin selección) o (selector, rejilla del selector), de seleccion.crear_selector. Entonces el
+        Pipeline es VarianceThreshold + estandarización + selector + clasificador, y la rejilla incluye la del
+        selector. El selector "passthrough" no elige: deja todas las columnas que no son constantes
+        memoria: carpeta de caché del Pipeline, solo con selección (los pasos antes del clasificador no se reajustan
+        con cada combinación de hiperparámetros del clasificador)"""
     clasificador, rejilla = crear_clasificador(nombre, semilla, pesos)
-    pasos = Pipeline([("escala", StandardScaler()), ("clasificador", clasificador)])
     rejilla_pasos = {}
+    if seleccion is None:
+        pasos = Pipeline([("escala", StandardScaler()), ("clasificador", clasificador)])
+    else:
+        selector, rejilla_selector = seleccion
+        pasos = Pipeline([("varianza", VarianceThreshold()), ("escala", StandardScaler()), ("seleccion", selector),
+                          ("clasificador", clasificador)], memory=memoria)
+        for parametro in rejilla_selector:
+            rejilla_pasos[f"seleccion__{parametro}"] = rejilla_selector[parametro]
     for parametro in rejilla:
         rejilla_pasos[f"clasificador__{parametro}"] = rejilla[parametro]
     return GridSearchCV(
@@ -157,20 +174,35 @@ def crear_busqueda(nombre, semilla=0, procesos=-1, pesos=None):
     )
 
 
-def ajustar_particion(X, etiquetas, series, entrenamiento, nombre, semilla=0, procesos=-1, pesos=None):
-    """Elige los hiperparámetros y ajusta el modelo solo con las filas de entrenamiento"""
-    busqueda = crear_busqueda(nombre, semilla, procesos, pesos)
+def ajustar_particion(X, etiquetas, series, entrenamiento, nombre, semilla=0, procesos=-1, pesos=None,
+                      seleccion=None, memoria=None):
+    """Elige los hiperparámetros y ajusta el modelo solo con las filas de entrenamiento
+        seleccion y memoria, como en crear_busqueda"""
+    busqueda = crear_busqueda(nombre, semilla, procesos, pesos, seleccion, memoria)
     busqueda.fit(X[entrenamiento], etiquetas[entrenamiento], groups=series[entrenamiento])
     return busqueda
 
 
-def evaluar(X, etiquetas, series, nombre, semilla=0, procesos=-1, pesos=None):
+def columnas_elegidas(modelo):
+    """Posiciones (en X) de las columnas que usa un Pipeline con selección: las que deja VarianceThreshold y,
+        de ellas, las que elige el selector"""
+    columnas = np.flatnonzero(modelo.named_steps["varianza"].get_support())
+    selector = modelo.named_steps["seleccion"]
+    if not isinstance(selector, str):         # "passthrough": no elige
+        columnas = columnas[selector.get_support()]
+    return columnas
+
+
+def evaluar(X, etiquetas, series, nombre, semilla=0, procesos=-1, pesos=None, seleccion=None, memoria=None):
     """Validación externa: cada serie se predice con un modelo entrenado con las demás.
+        seleccion y memoria, como en crear_busqueda; con selección, cada partición guarda también las columnas
+        elegidas ("columnas", posiciones en X)
         Devuelve la predicción de cada fila y una lista con lo elegido en cada partición"""
     predichas = np.empty(len(etiquetas), dtype=etiquetas.dtype)
     particiones = []
     for entrenamiento, prueba in LeaveOneGroupOut().split(X, etiquetas, series):
-        busqueda = ajustar_particion(X, etiquetas, series, entrenamiento, nombre, semilla, procesos, pesos)
+        busqueda = ajustar_particion(X, etiquetas, series, entrenamiento, nombre, semilla, procesos, pesos,
+                                     seleccion, memoria)
         predichas[prueba] = busqueda.predict(X[prueba])
 
         particion = {"serie": str(series[prueba][0]), "puntuacion_interna": float(busqueda.best_score_)}
@@ -178,6 +210,8 @@ def evaluar(X, etiquetas, series, nombre, semilla=0, procesos=-1, pesos=None):
             particion[parametro.removeprefix("clasificador__")] = valor
         modelo = busqueda.best_estimator_.named_steps["clasificador"]
         particion["converge"] = _converge(modelo)
+        if seleccion is not None:
+            particion["columnas"] = columnas_elegidas(busqueda.best_estimator_).tolist()
         internos = 0
         for i in range(busqueda.n_splits_):
             internos += int(np.sum(busqueda.cv_results_[f"split{i}_test_sin_converger"]))
