@@ -21,6 +21,7 @@ LOTE = 100          # varios lotes, y el último incompleto
 # Tolerancias (rtol, atol). Medidas en local con la búsqueda de la GPU emulada (08/12/2026), diferencia máxima:
 #   float64: psi 1e-16, Hu 3e-13
 #   float32: psi 2e-7 (relativa enorme en psi_global casi nulo: ahí cuenta atol), Hu 2.6e-4
+# Con el orden de suma cambiado, como cuBLAS (15/12/2026; último frame de los 103 ficheros): float64, Hu 2e-11
 # Están en comparacion.TOLERANCIAS, que también usa scripts/matriz/comparar_cpu_gpu.py
 TOLERANCIA_PSI = {np.float64: cmp.TOLERANCIAS["float64"]["psi"], np.float32: cmp.TOLERANCIAS["float32"]["psi"]}
 TOLERANCIA_HU = {np.float64: cmp.TOLERANCIAS["float64"]["hu"], np.float32: cmp.TOLERANCIAS["float32"]["hu"]}

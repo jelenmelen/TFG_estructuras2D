@@ -185,6 +185,11 @@ del script, que es la referencia: las del prototipo eran 0,015 (diferencia de la
   comparar el logaritmo.
 - Al girar el parche (0,4, 0,8 y 1,3 rad), entre el 0 y el 1,14 % de las partículas cambian de signo en φ5–φ7.
   Por eso el test de rotación de φ5–φ7 no compara partícula a partícula.
+- Un parche con 0 vecinas es isótropo, y uno con 1 vecina tiene simetría central: φ2–φ7 (o φ3–φ7) son solo redondeo
+  y el logaritmo los amplifica. El resumen depende entonces del orden de suma de las matmul (OpenBLAS o cuBLAS):
+  8,4e-7 en hu2_media y hasta 0,15 en hu5 y hu6 por los cambios de signo (15/12/2026). En los datos no pasa (en los
+  1133 frames hay como mínimo 10 vecinas en el parche, en FLUIDO), pero sí en el fluido uniforme de los tests
+  (17 de 400 partículas).
 - El signo de φ7 es el contrario al de skimage con la misma imagen, porque skimage usa
   (fila, columna) y aquí se usa (x, y). Se comprueba trasponiendo la imagen en el test.
 
@@ -284,7 +289,8 @@ módulo, numpy o cupy, como parámetro" y "garantiza una comparación equitativa
   slurm/comparar_cpu_gpu.slurm en ladon_v4_short, porque la clasificación no usa la GPU):
   - Por característica: diferencia absoluta y relativa (máxima y mediana) de cada matriz de GPU frente a matriz.csv.
     Un valor está fuera de tolerancia si |gpu − cpu| > atol + rtol·|cpu|. Las tolerancias (comparacion.TOLERANCIAS,
-    las mismas de tests/test_gpu_matriz.py) se midieron en local con la GPU emulada, con margen: float64, 1e-9 en psi
+    las mismas de tests/test_gpu_matriz.py) se midieron en local con la GPU emulada (solo cambiaba el orden de las
+    vecinas, no el orden de suma; ver la primera ejecución en Ladón, más abajo), con margen: float64, 1e-9 en psi
     y Hu; float32, rtol 1e-4 y atol 1e-5 en psi, y rtol 1e-3 y atol 5e-3 en Hu. Con atol, los valores casi nulos
     (como psi_global) no dan falsas alarmas por el error relativo.
   - En float32 pueden salir frames de Hu fuera de tolerancia por los cambios de signo de φ5–φ7 (apartado 3: hasta
@@ -322,6 +328,16 @@ módulo, numpy o cupy, como parámetro" y "garantiza una comparación equitativa
     de comparacion.TOLERANCIAS. En float64 sale ~1e-13 (en local, hasta m = 16). En float32 se espera que la
     diferencia crezca con m: las coordenadas llegan a ~m·L (~32 veces la caja) y las distancias pierden precisión.
     No se trata como fallo: se muestra por m para ver cómo crece.
+- Primera ejecución de los tests en la GPU real (Ladón, RTX PRO 4500 Blackwell, 14/12/2026): pasan 73 de 74.
+  - Falla tests/test_gpu_hu.py::test_resumen_del_fluido_en_float64: hu2_media cambia 8,4e-7, con tolerancia 1e-9.
+    Viene de las partículas del fluido uniforme con 0 o 1 vecinas en el parche (apartado 3): sus φ son solo redondeo.
+  - Comprobado en local (15/12/2026): con las vecinas en otro orden el resumen apenas cambia (≤ 6e-13), pero si las
+    matmul suman en otro orden (einsum en lugar de OpenBLAS) hu2_media cambia 8,360976639920636e-7, exactamente lo
+    mismo que en Ladón. Con ese cambio se salen también hu3–hu7 (hasta 0,15), así que ampliar la tolerancia no sirve.
+  - Solución: el test resume solo las partículas con al menos 2 vecinas en el parche (383 de 400). Con la misma
+    emulación (y un exp con 1 ulp de diferencia), la diferencia máxima es de 1,4e-12. La tolerancia no cambia.
+  - comparacion.TOLERANCIAS tampoco cambia: con la misma emulación, en el último frame de los 103 ficheros la diferencia
+    máxima es de 2e-11 (hu7_std) y ningún valor se sale. En Ladón pasó también test_gpu_matriz con un frame de H.
 
 ## 5. Dónde se buscan las vecinas de psi y las del parche (30/11/2026)
 

@@ -22,6 +22,8 @@ LOTE = 100          # varios lotes, y el último incompleto
 # Tolerancias (rtol, atol). Medidas en local cambiando el orden de las vecinas al de la GPU (08/12/2026):
 #   momentos, error / escala del momento: float64 hasta 1.4e-13, float32 hasta 6.5e-5
 #   resumen (sin cambios de signo):       float64 hasta 2.5e-13, float32 hasta 4.2e-4
+# Cambiando también el orden de suma de las matmul, como cuBLAS (15/12/2026): en el fluido, hu2_media cambia 8.4e-7
+# (lo mismo que en Ladón) por las partículas con 0 o 1 vecinas; sin ellas, hasta 1.4e-12 (DECISIONES.md, apartados 3 y 4)
 # En los momentos, atol se multiplica por la escala de cada uno (máx |φ_i|): φ1 ~ 0.1 y φ5 ~ 1e-15
 TOLERANCIA_MOMENTOS = {np.float64: (1e-9, 1e-11), np.float32: (1e-3, 1e-3)}
 TOLERANCIA_RESUMEN = {np.float64: (1e-9, 1e-9), np.float32: (1e-3, 5e-3)}
@@ -76,6 +78,11 @@ def _comparar_resumen(cpu, gpu, d1, tipo):
     """Las 14 columnas del resumen, con la GPU por lotes"""
     fila_cpu = mh.resumir_hu(cpu, d1)
     fila_gpu = mh.resumir_hu(gpu, d1, lote=LOTE, xp=cp)
+    _comparar_columnas(fila_cpu, fila_gpu, tipo)
+
+
+def _comparar_columnas(fila_cpu, fila_gpu, tipo):
+    """Mismas columnas, en el mismo orden, y mismos valores con la tolerancia del resumen"""
     rtol, atol = TOLERANCIA_RESUMEN[tipo]
     assert list(fila_gpu) == list(fila_cpu)
     for nombre in fila_cpu:
@@ -102,11 +109,18 @@ def test_resumen_igual_que_en_cpu(tipo, nombre):
 
 
 def test_resumen_del_fluido_en_float64():
-    # en float32 algunos φ casi nulos del fluido cambian de signo y el logaritmo salta (DECISIONES.md, apartado 3):
+    # En float32 algunos φ casi nulos del fluido cambian de signo y el logaritmo salta (DECISIONES.md, apartado 3):
     # ahí basta la comparación de los momentos
+    # Las partículas con 0 o 1 vecinas en el parche (17 de 400) tienen φ3-φ7 nulos por simetría (y φ2 con 0 vecinas),
+    # solo redondeo, y el logaritmo amplifica el orden de suma de cuBLAS (DECISIONES.md, apartado 3): se resumen las demás
     pos, caja = _fluido()
     cpu, gpu, d1 = _cpu_y_gpu(pos, caja, np.float64)
-    _comparar_resumen(cpu, gpu, d1, np.float64)
+    con_vecinas = cpu.mascara.sum(axis=1) >= 2
+    valores_cpu = mh.valores_hu(cpu, d1)
+    valores_gpu = mh.valores_hu(gpu, d1, lote=LOTE, xp=cp)
+    fila_cpu = mh.resumir_valores(valores_cpu[con_vecinas])
+    fila_gpu = mh.resumir_valores(valores_gpu[cp.asarray(con_vecinas)], xp=cp)
+    _comparar_columnas(fila_cpu, fila_gpu, np.float64)
 
 
 @pytest.mark.parametrize("tipo", TIPOS)

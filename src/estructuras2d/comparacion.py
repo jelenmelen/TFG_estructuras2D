@@ -20,6 +20,7 @@ from . import clasificacion as cl
 from . import matriz as mt
 
 # (rtol, atol) por tipo y por grupo de características. Medidas en local con la GPU emulada (08/12/2026), con margen
+# Con el orden de suma cambiado, como cuBLAS (15/12/2026; último frame de los 103 ficheros): float64, Hu hasta 2e-11
 TOLERANCIAS = {
     "float64": {"psi": (1e-9, 1e-9), "hu": (1e-9, 1e-9)},
     "float32": {"psi": (1e-4, 1e-5), "hu": (1e-3, 5e-3)},
