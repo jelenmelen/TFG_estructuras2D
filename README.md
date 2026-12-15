@@ -199,4 +199,4 @@ TFG_estructuras2D/
 - [x] Versión en GPU (programada)
 - [x] Validación en Ladón: CPU frente a GPU, tiempos y escalabilidad de SIGMA (15/12/2026)
 - [x] Escalabilidad de FLUIDO en GPU
-- [ ] Repetir las medidas de CPU con 1 núcleo en el Gold 5320 y la escalabilidad de FLUIDO en CPU
+- [x] Medidas de CPU con 1 núcleo en el Gold 5320 y escalabilidad de FLUIDO en CPU (15/12/2026)

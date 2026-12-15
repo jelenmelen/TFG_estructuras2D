@@ -122,9 +122,10 @@ scancel N                                  # cancelar el trabajo N
 | Prueba mínima de GPU pedida por el cotutor (01/12/2026)              | `gpu_v4_short`, RTX PRO 4500 Blackwell       | **Todo correcto**                           |
 | Matriz y clasificación en CPU (01/12/2026), `slurm/cpu_matriz.slurm` | `ladon_v4_short`, 4 CPU (modelo no comprobado)     | **Igual que en el portátil** salvo redondeo |
 | Tests de GPU (14/12/2026), `slurm/tests_gpu.slurm`                   | `gpu_v4_short`, RTX PRO 4500 Blackwell       | **73 de 74** (falla el resumen de Hu del fluido; DECISIONES.md, apartado 4) |
-| Trabajos de CPU (14/12/2026): `cpu_matriz`, `cpu_tiempos` y `cpu_escalabilidad` (1 y 16 núcleos) | `ladon_v4_short`: Silver 4210R con 1 núcleo y en `cpu_matriz`, Gold 5320 con 16 | **COMPLETED** |
-| Tests de GPU (15/12/2026), con la corrección                         | `gpu_v4_short`, RTX PRO 4500 Blackwell       | **74 de 74**                                |
-| Trabajos de GPU (15/12/2026): `gpu_matriz`, `comparar_cpu_gpu` y `gpu_escalabilidad` (SIGMA) | `gpu_v4_short` (Xeon Gold 6548Y+) y `ladon_v4_short` | **COMPLETED** (resultados en DECISIONES.md, apartado 4) |
+| Trabajos de CPU (14/12/2026): `cpu_matriz` (108653), `cpu_tiempos` con 1 y 16 núcleos (108657 y 108658) y `cpu_escalabilidad` con 1 y 16 (108659 y 108660) | `ladon_v4_short`: Silver 4210R con 1 núcleo y en `cpu_matriz` (108653 y 108657 en ladon11, 108659 en ladon12), Gold 5320 con 16 (ladon17) | **COMPLETED** (1 núcleo repetido el 15/12, más abajo) |
+| Tests de GPU (15/12/2026), con la corrección (108858)                | `gpu_v4_short` (ladon28), RTX PRO 4500 Blackwell | **74 de 74**                            |
+| Trabajos de GPU (15/12/2026): `gpu_matriz` (108859), `comparar_cpu_gpu` (108860) y `gpu_escalabilidad` de SIGMA (108861) y de FLUIDO (108872) | `gpu_v4_short` (Xeon Gold 6548Y+): 108859 en ladon28, 108861 en ladon27 y 108872 en ladon29; 108860 en `ladon_v4_short` (ladon17) | **COMPLETED** (resultados en DECISIONES.md, apartado 4) |
+| Trabajos de CPU (15/12/2026, tarde), con el nodo fijado: `cpu_tiempos` con 1 núcleo (108879), `cpu_escalabilidad` de SIGMA con 1 (108880) y de FLUIDO con 1 y 16 (108881 y 108882) | `ladon_v4_short`, Gold 5320: 108880 en ladon19, los demás en ladon17 | **COMPLETED**; después, `comparar_tiempos.py` y `comparar_escalabilidad.py` (SIGMA y `--clase FLUIDO`) en el nodo de entrada |
 | `pytest` sin GPU (15/12/2026)                                        | Portátil (los de GPU se saltan)              | **206 pruebas pasan**                       |
 
 En las filas del 01/12/2026 se había puesto el Xeon Gold 5320 tomándolo del manual, no de lscpu. Como
