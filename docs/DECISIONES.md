@@ -267,7 +267,8 @@ módulo, numpy o cupy, como parámetro" y "garantiza una comparación equitativa
   - 16 núcleos: --cpus-per-task=16, las dos variables a 16 e hilos=16.
   - Nunca hilos=-1: podría lanzar tantos hilos como núcleos tenga el nodo, no los 16 que asigna Slurm.
   - Comprobar el modelo de CPU de los nodos de gpu_v4_short. Si no es el Xeon Gold 5320 de ladon_v4_short, se anotan
-    los dos en la memoria.
+    los dos en la memoria. Hecho (15/12/2026): es un Xeon Gold 6548Y+, y ladon_v4_short tampoco es homogénea
+    (apartado 6).
 - Prioridad: primero el kernel de listas de celdas con psi_k y los momentos de Hu por lotes en CuPy. La fuerza bruta
   por teselas en GPU, solo si hay tiempo.
 - Implementación de gpu_vecinos.py (08/12/2026; el código CUDA va dentro del propio fichero):
@@ -292,9 +293,11 @@ módulo, numpy o cupy, como parámetro" y "garantiza una comparación equitativa
     las mismas de tests/test_gpu_matriz.py) se midieron en local con la GPU emulada (solo cambiaba el orden de las
     vecinas, no el orden de suma; ver la primera ejecución en Ladón, más abajo), con margen: float64, 1e-9 en psi
     y Hu; float32, rtol 1e-4 y atol 1e-5 en psi, y rtol 1e-3 y atol 5e-3 en Hu. Con atol, los valores casi nulos
-    (como psi_global) no dan falsas alarmas por el error relativo.
+    (como psi_global) no dan falsas alarmas por el error relativo. En Ladón (15/12/2026), la diferencia máxima real
+    en float64 es de 8,9e-10 en Hu (hu5_std): dentro de tolerancia, pero mayor que los 2e-11 de la emulación.
   - En float32 pueden salir frames de Hu fuera de tolerancia por los cambios de signo de φ5–φ7 (apartado 3: hasta
-    0,013 en las medias). No se amplía la tolerancia: es un resultado que se quiere ver.
+    0,013 en las medias). No se amplía la tolerancia: es un resultado que se quiere ver. En Ladón se salen solo
+    hu5_media, hu6_media y hu7_media (119, 81 y 107 de los 1133 frames).
   - Clasificación: la misma validación que clasificar.py (sin pesos, semilla 0) con cada matriz de GPU, comparando la
     exactitud balanceada y las predicciones de cada frame con las de CPU.
 - Medidas de tiempo CPU frente a GPU, tiempos.py y scripts/tiempos/comparar_tiempos.py (09/12/2026):
@@ -322,6 +325,14 @@ módulo, numpy o cupy, como parámetro" y "garantiza una comparación equitativa
     En GPU (32 GB) caben las tablas de vecinas (~2 GB con m = 32) y el lote; el nodo pide 16G de RAM. La columna
     gpu_memoria_pool_mb es la memoria que tiene reservada el memory pool de CuPy al terminar cada repetición: como
     el pool guarda los bloques liberados, es aproximadamente el máximo usado hasta entonces (no el instante).
+  - Memoria medida en Ladón (SIGMA, 15/12/2026). Son dos medidas distintas:
+    - memoria_max_mb ("memoria máx. (MB)" en los resúmenes) es el pico de RAM del proceso en la CPU
+      (escalabilidad.memoria_max_mb, con ru_maxrss). En CPU, con m = 32: 8377 MB con 16 núcleos y 7758 MB con 1
+      (se esperaban ~10 GB). En el trabajo de GPU vale ~800 MB ya con m = 1 y ~1 GB con m = 32 (1019 MB en float64, 998 en float32): incluye el
+      contexto de CUDA y CuPy, y no es memoria de la GPU.
+    - gpu_memoria_pool_mb (gpu_matriz.memoria_gpu) es la memoria de la GPU reservada por el pool: con m = 32,
+      9066 MB en float64 y 7042 MB en float32 (84 y 42 MB con m = 1). La estimación de ~2 GB solo contaba las
+      tablas de vecinas; aun así cabe de sobra en los 32 GB, y los 16G de RAM del nodo también sobran.
   - El tiempo de Hu en CPU depende del lote (con m = 16, 25,5 s con 65 536 y 20,8 s con 8 192, en local): se usa
     el mismo en CPU y GPU.
   - Comprobación (informativa): diferencia de las características de cada m con las de m = 1, y valores por encima
@@ -338,6 +349,32 @@ módulo, numpy o cupy, como parámetro" y "garantiza una comparación equitativa
     emulación (y un exp con 1 ulp de diferencia), la diferencia máxima es de 1,4e-12. La tolerancia no cambia.
   - comparacion.TOLERANCIAS tampoco cambia: con la misma emulación, en el último frame de los 103 ficheros la diferencia
     máxima es de 2e-11 (hu7_std) y ningún valor se sale. En Ladón pasó también test_gpu_matriz con un frame de H.
+- Resultados en Ladón (15/12/2026; copiados en resultados/ladon/). Todos los trabajos terminaron (COMPLETED):
+  - Tests de GPU: 74 de 74, con la corrección anterior. El mantenimiento del 14/12 cambió el driver (620.70.10,
+    CUDA 13.5; antes 580.95.05 y CUDA 13.0); CuPy sigue con el runtime 12.9.
+  - Matriz de GPU frente a la de CPU (1133 frames):
+    - float64: ningún valor fuera de tolerancia. psi hasta 5,6e-16, Hu 1–4 hasta 5,3e-13 y Hu 5–7 hasta 8,9e-10
+      (hu5_std).
+    - float32: psi hasta 3,9e-7. Solo se salen hu5_media, hu6_media y hu7_media (119, 81 y 107 frames, hasta 0,034).
+    - Clasificación: la misma exactitud balanceada en todas las combinaciones y 0 predicciones distintas, en las dos
+      precisiones.
+  - Las matrices de cpu_tiempos (1 y 16 núcleos) son idénticas a la de cpu_matriz (comprobar_matriz.txt).
+  - Tiempos de la matriz (1133 frames, total sin la lectura): CPU con 1 núcleo 121,2 s, con 16 núcleos 74,6 s;
+    GPU float64 6,46 s y float32 6,89 s. Aceleración del total: 18,8 y 11,6 en float64 (frente a 1 y a 16
+    núcleos), 17,6 y 10,8 en float32.
+    - Por etapa, frente a 16 núcleos: t_imagenes 48,6 (float64) y 79,2 (float32), t_vecinos_parche 16,0 y 22,8.
+      t_psi solo 1,7: en float64 es la etapa más lenta en GPU (1,8 ms por frame, un tercio del total).
+    - Con N = 2048, float32 no es más rápido en el total. Su t_momentos tiene media 1,97 ms y mediana 0,82 ms:
+      hay frames lentos.
+  - Escalabilidad de SIGMA (m = 1 a 32, N = 2048 a 2,1M), mediana por frame: GPU float64 de 4,6 ms a 919 ms y
+    float32 de 4,1 a 343 ms; CPU con 16 núcleos de 62 ms a 61 s. La aceleración frente a 16 núcleos pasa de 13 a
+    ~67–69 en float64 (estable desde m = 8) y de 15 a ~180 en float32. Comprobación frente a m = 1: float64 hasta
+    2,1e-13, CPU hasta 7e-12 y float32 hasta 1,07e-2 (1 valor por encima de tolerancia desde m = 16), como se esperaba.
+  - Las medidas con 1 núcleo (y cpu_matriz) corrieron en un Xeon Silver 4210R, y las de 16 en un Gold 5320
+    (apartado 6). Las aceleraciones frente a 1 núcleo son provisionales: se repiten con el nodo fijado.
+  - Pendiente: repetir cpu_tiempos y cpu_escalabilidad con 1 núcleo en el Gold 5320, y la parte de CPU de la
+    escalabilidad de FLUIDO (1 y 16 núcleos: se cancelaron porque no tenían el nodo fijado y se relanzan). La de GPU
+    de FLUIDO ya está hecha (trabajo 108872, COMPLETED); sus cifras se anotarán junto con las de CPU.
 
 ## 5. Dónde se buscan las vecinas de psi y las del parche (30/11/2026)
 
@@ -373,6 +410,26 @@ OMP_NUM_THREADS y OPENBLAS_NUM_THREADS.
 En Ladón (09/12/2026), las medidas de CPU van en ladon_v4_short y el modelo queda en el JSON de parámetros y en
 lscpu.txt de cada medida (resultados/tiempos/cpu_hilos_N/). El del nodo de GPU queda en
 resultados/matriz/gpu/gpu_lscpu.txt (gpu_matriz.slurm), para anotar los dos si no coinciden (apartado 4).
+
+**Modelos medidos en Ladón** (15/12/2026; lscpu.txt de cada medida y, en cpu_matriz, que no lo guarda, matriz_parametros.json; en resultados/ladon/). No coinciden, y
+ladon_v4_short no es homogénea:
+
+| Nodo                                       | Modelo de CPU            | Núcleos | Frecuencia (base / máx.) | L3      |
+| ------------------------------------------ | ------------------------ | ------- | ------------------------ | ------- |
+| ladon_v4_short: medidas con 16 núcleos     | Intel Xeon Gold 5320     | 2 × 26  | 2,2 / 3,4 GHz            | 78 MB   |
+| ladon_v4_short: medidas con 1 y cpu_matriz | Intel Xeon Silver 4210R  | 2 × 10  | 2,4 / 3,2 GHz            | 27,5 MB |
+| gpu_v4_short (nodo de la GPU)              | Intel Xeon Gold 6548Y+   | 2 × 32  | — / 4,1 GHz              | 120 MB  |
+
+- En las medidas de GPU la CPU solo lee los ficheros y hace los resúmenes, así que su modelo influye poco;
+  se anotan los tres en la memoria, como pidió el cotutor.
+- Las medidas de 1 y de 16 núcleos tienen que ir en el mismo modelo para que su cociente solo dependa de los hilos.
+  Decisión: cpu_tiempos.slurm y cpu_escalabilidad.slurm fijan el Gold 5320 y se repiten las de 1 núcleo.
+  - Nodos de ladon_v4_short (sinfo): ladon01-04 (40 CPU), ladon09-12 (20 CPU, Silver 4210R) y ladon17-20 (52 CPU,
+    Gold 5320). No tienen features, así que no vale --constraint, y --nodelist pediría todos los nodos de la lista:
+    se usa --exclude=ladon[01-04],ladon[09-12].
+  - Ni los JSON ni lscpu.txt guardan el nombre del nodo. Que las medidas de 16 núcleos fueron en ladon17-20 se deduce
+    de lscpu.txt (52 CPU, 2 × 26), y las de 1 núcleo, en ladon09-12 (20 CPU).
+  cpu_matriz.slurm no se fija: su matriz es la referencia de la comparación y no entra en los tiempos.
 
 
 ## 7. Columnas de la matriz (30/11/2026)

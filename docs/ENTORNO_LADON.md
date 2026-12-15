@@ -12,8 +12,13 @@ del clúster. Configurado y probado el 1 de diciembre de 2026.
 - **Particiones (siempre v4):** `ladon_v4_short` para CPU y `gpu_v4_short` para GPU (3 días como máximo).
 - **GPU de las medidas:** siempre la **RTX PRO 4500 Blackwell** (32 GB), la que tiene más unidades, para que los
   tiempos sean comparables: `#SBATCH --gres=gpu:nvidia_rtx_pro_4500_blackwell:1`.
-- **CPU de los nodos v4:** Intel Xeon Gold 5320 a 2,20 GHz.
-- **Mantenimiento:** 14 de diciembre de 2026, 48 h sin servicio.
+- **CPU de los nodos v4:** `ladon_v4_short` tiene nodos con Intel Xeon Gold 5320 (2,20 GHz) y con Intel Xeon Silver
+  4210R (2,40 GHz); los de `gpu_v4_short`, Intel Xeon Gold 6548Y+. `cpu_tiempos.slurm` y `cpu_escalabilidad.slurm`
+  fijan el Gold 5320, para que las medidas de 1 y de 16 núcleos sean en el mismo modelo (DECISIONES.md, apartado 6).
+  Nodos de `ladon_v4_short`: ladon01-04 (40 CPU), ladon09-12 (20 CPU, Silver 4210R) y ladon17-20 (52 CPU, Gold 5320).
+  Como no tienen features (`--constraint`), se usa `#SBATCH --exclude=ladon[01-04],ladon[09-12]`; `--nodelist` pediría
+  todos los nodos de la lista para el mismo trabajo.
+- **Mantenimiento:** el del 14 de diciembre de 2026 ya pasó. Con él cambió el driver de la GPU (apartado 4).
 
 ## 2. Instalación (una sola vez)
 
@@ -59,30 +64,31 @@ Se lanzan desde la raíz del proyecto (`~/TFG_estructuras2D`). La salida de cada
 
 Los de GPU usan siempre la RTX PRO 4500 Blackwell y el módulo `CUDA/12.9.1`.
 
-Orden de lanzamiento de la parte de GPU (`sbatch` responde `Submitted batch job N`):
+Orden de lanzamiento de la parte de GPU. Con `--parsable`, `sbatch` escribe solo el número del trabajo, y se guarda
+en una variable para encadenar los siguientes:
 
 ```bash
 # 1. Tests de GPU
-sbatch slurm/tests_gpu.slurm
-# 2. Matriz en GPU, cuando pasen los tests (N = número del paso 1), y comparación con la de CPU,
-#    cuando termine la matriz (M = número de gpu_matriz)
-sbatch --dependency=afterok:N slurm/gpu_matriz.slurm
-sbatch --dependency=afterok:M slurm/comparar_cpu_gpu.slurm
+T=$(sbatch --parsable slurm/tests_gpu.slurm)
+# 2. Matriz en GPU cuando pasen los tests, y comparación con la de CPU cuando termine la matriz
+M=$(sbatch --parsable --dependency=afterok:$T slurm/gpu_matriz.slurm)
+sbatch --dependency=afterok:$M slurm/comparar_cpu_gpu.slurm
 # 3. Tiempos de la matriz en CPU, con 1 núcleo y con 16
 sbatch --cpus-per-task=1 slurm/cpu_tiempos.slurm
 sbatch slurm/cpu_tiempos.slurm
 # 4. Escalabilidad en CPU, con 1 núcleo y con 16
 sbatch --cpus-per-task=1 slurm/cpu_escalabilidad.slurm
 sbatch slurm/cpu_escalabilidad.slurm
-# 5. Escalabilidad en GPU, float64 y float32
-sbatch slurm/gpu_escalabilidad.slurm
-# 6. Cuando terminen los pasos 2 a 5: tablas y figuras (segundos, en el nodo de entrada)
+# 5. Escalabilidad en GPU, float64 y float32, cuando pasen los tests
+sbatch --dependency=afterok:$T slurm/gpu_escalabilidad.slurm
+# 6. Cuando terminen los pasos 2 a 5: tablas y figuras (segundos, en el nodo de entrada, con conda cargado)
 python scripts/tiempos/comparar_tiempos.py
 python scripts/tiempos/comparar_escalabilidad.py
 ```
 
-- `--dependency=afterok:N`: el trabajo espera en la cola hasta que el trabajo N termine sin error; si N falla, no
-  se ejecuta (lo mismo con M). `comparar_cpu_gpu.slurm` necesita además la matriz y las predicciones de `cpu_matriz.slurm`.
+- `--dependency=afterok:$T`: el trabajo espera en la cola hasta que el trabajo T termine sin error; si T falla, no
+  se ejecuta (lo mismo con M). Las variables solo duran la sesión: si se sale de Ladón, se usan los números a mano
+  (`squeue -u USUARIO`). `comparar_cpu_gpu.slurm` necesita además la matriz y las predicciones de `cpu_matriz.slurm`.
 - `--cpus-per-task=1`: pide 1 núcleo en lugar de los 16 que piden por defecto `cpu_tiempos.slurm` y
   `cpu_escalabilidad.slurm`. Usan los núcleos que asigna Slurm, y ese número va en el nombre de la salida
   (`resultados/tiempos/cpu_hilos_1/`, `escalabilidad_SIGMA_cpu_hilos_1.csv`). Con el límite de 16 CPU, los
@@ -90,6 +96,14 @@ python scripts/tiempos/comparar_escalabilidad.py
 - FLUIDO (opcional, por defecto SIGMA): `sbatch --export=ALL,CLASE=FLUIDO slurm/cpu_escalabilidad.slurm` (igual con
   `--cpus-per-task=1` y con `gpu_escalabilidad.slurm`), y después
   `python scripts/tiempos/comparar_escalabilidad.py --clase FLUIDO`.
+- Antes de ejecutar `python` en el nodo de entrada (paso 6) hay que cargar conda; si no, falla:
+
+  ```bash
+  source /usr/local/etc/modules.sh
+  module load Miniconda3/25.7.0-2
+  eval "$(/usr/local/modules/x64_v4/software/Miniconda3/25.7.0-2/bin/conda shell.bash hook)"
+  conda activate tfg
+  ```
 
 Para vigilar los trabajos:
 
@@ -103,10 +117,18 @@ scancel N                                  # cancelar el trabajo N
 
 | Prueba                                                               | Dónde                                        | Resultado                                   |
 | -------------------------------------------------------------------- | -------------------------------------------- | ------------------------------------------- |
-| `pytest` del proyecto (01/12/2026)                                   | `ladon_v4_short` (Xeon Gold 5320, 4 núcleos) | **116 pruebas pasan** en 16,9 s             |
+| `pytest` del proyecto (01/12/2026)                                   | `ladon_v4_short`, 4 núcleos (modelo no comprobado) | **116 pruebas pasan** en 16,9 s             |
 | `pytest` del proyecto, ejecutado por el cotutor (04/12/2026)         | Con los datos reales                         | **Las 117 pruebas actuales pasan**          |
 | Prueba mínima de GPU pedida por el cotutor (01/12/2026)              | `gpu_v4_short`, RTX PRO 4500 Blackwell       | **Todo correcto**                           |
-| Matriz y clasificación en CPU (01/12/2026), `slurm/cpu_matriz.slurm` | `ladon_v4_short` (Xeon Gold 5320, 4 CPU)     | **Igual que en el portátil** salvo redondeo |
+| Matriz y clasificación en CPU (01/12/2026), `slurm/cpu_matriz.slurm` | `ladon_v4_short`, 4 CPU (modelo no comprobado)     | **Igual que en el portátil** salvo redondeo |
+| Tests de GPU (14/12/2026), `slurm/tests_gpu.slurm`                   | `gpu_v4_short`, RTX PRO 4500 Blackwell       | **73 de 74** (falla el resumen de Hu del fluido; DECISIONES.md, apartado 4) |
+| Trabajos de CPU (14/12/2026): `cpu_matriz`, `cpu_tiempos` y `cpu_escalabilidad` (1 y 16 núcleos) | `ladon_v4_short`: Silver 4210R con 1 núcleo y en `cpu_matriz`, Gold 5320 con 16 | **COMPLETED** |
+| Tests de GPU (15/12/2026), con la corrección                         | `gpu_v4_short`, RTX PRO 4500 Blackwell       | **74 de 74**                                |
+| Trabajos de GPU (15/12/2026): `gpu_matriz`, `comparar_cpu_gpu` y `gpu_escalabilidad` (SIGMA) | `gpu_v4_short` (Xeon Gold 6548Y+) y `ladon_v4_short` | **COMPLETED** (resultados en DECISIONES.md, apartado 4) |
+| `pytest` sin GPU (15/12/2026)                                        | Portátil (los de GPU se saltan)              | **206 pruebas pasan**                       |
+
+En las filas del 01/12/2026 se había puesto el Xeon Gold 5320 tomándolo del manual, no de lscpu. Como
+`ladon_v4_short` tiene dos modelos (apartado 1), no se sabe en cuál corrieron.
 
 Detalle de la prueba de GPU (`scripts/entorno/comprobar_entorno_gpu.py`, lanzado con
 `slurm/comprobar_entorno_gpu.slurm`):
@@ -114,6 +136,7 @@ Detalle de la prueba de GPU (`scripts/entorno/comprobar_entorno_gpu.py`, lanzado
 | Comprobación                       | Resultado                                            |
 | ---------------------------------- | ---------------------------------------------------- |
 | `nvidia-smi`                       | RTX PRO 4500 Blackwell, driver 580.95.05 (CUDA 13.0) |
+| `nvidia-smi`, desde el 15/12/2026  | Driver 620.70.10 (CUDA 13.5), tras el mantenimiento   |
 | GPU vista por CuPy                 | Capacidad de cómputo 12.0 (Blackwell, sm_120)        |
 | CUDA runtime de CuPy               | 12.9                                                 |
 | `cp.matmul` (1000 x 1000, float64) | Correcto                                             |
@@ -128,3 +151,17 @@ Detalle de la comprobación de la CPU (con 22 series, antes de agrupar HEX-p40 c
 - La matriz es igual salvo redondeo. En psi_k, hasta ~1e-15 relativo en medias y desviaciones y 3e-16 absoluto en
   los globales. En Hu 1-4, hasta ~6e-13, y en Hu 5-7, hasta 1,6e-8 relativo, por la cancelación en esos momentos.
 - Se atribuye a que NumPy y OpenBLAS usan rutinas distintas según la CPU y a las sumas en 4 hilos.
+
+## 5. Traer los resultados al portátil
+
+Desde la raíz del proyecto en el portátil, fuera de Ladón:
+
+```bash
+mkdir -p resultados/ladon/salidas
+scp -r 'USUARIO@SERVIDOR:~/TFG_estructuras2D/resultados/*' resultados/ladon/
+scp 'USUARIO@SERVIDOR:~/TFG_estructuras2D/slurm/salidas/*' resultados/ladon/salidas/
+```
+
+- Las comillas y el `/*` copian el contenido de cada carpeta, con la misma estructura que en Ladón.
+- Ningún script escribe en `resultados/ladon/`: lo que se trae no se sobrescribe al ejecutar algo en el portátil.
+- `resultados/` no se sube al repositorio.

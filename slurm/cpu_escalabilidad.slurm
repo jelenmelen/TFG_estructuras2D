@@ -1,6 +1,9 @@
 #!/bin/bash
 #SBATCH --job-name=cpu_escalabilidad
 #SBATCH --partition=ladon_v4_short
+# solo los Gold 5320 (ladon17-20, 52 CPU), para medir 1 y 16 núcleos en la misma CPU. No hay --constraint
+# (los nodos no tienen features) y --nodelist pediría todos los nodos de la lista para el trabajo
+#SBATCH --exclude=ladon[01-04],ladon[09-12]
 #SBATCH --cpus-per-task=16
 #SBATCH --mem=24G
 #SBATCH --time=03:00:00

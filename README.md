@@ -58,7 +58,10 @@ python scripts/tiempos/psi_un_frame.py            # psi_k por clase y tiempos de
 python scripts/tiempos/escalabilidad.py           # escalabilidad por mosaico en CPU (--hilos, --clase, --m, --repeticiones)
 ```
 
-Estos necesitan antes los resultados de Ladón (la matriz de GPU y los tiempos), copiados en `resultados/`:
+Estos necesitan los resultados de los trabajos de Ladón (la matriz de GPU y los tiempos). Se ejecutan allí, al
+terminar los trabajos, y sus salidas se traen al portátil en `resultados/ladon/`
+([docs/ENTORNO_LADON.md](docs/ENTORNO_LADON.md#5-traer-los-resultados-al-portátil)). Para repetirlos en local con lo
+traído, se les da la ruta (`--matriz-cpu` y `--carpeta-gpu`, `--cpu-1`, `--cpu-16`, `--gpu-float64`... o `--carpeta`):
 
 ```bash
 python scripts/matriz/comparar_cpu_gpu.py         # matriz de CPU frente a las de GPU (--sin-clasificacion: segundos)
@@ -174,10 +177,11 @@ TFG_estructuras2D/
 │   │   ├── balanced/                  con class_weight='balanced'
 │   │   ├── fallos/                    análisis de los fallos
 │   │   └── seleccion/                 selección de características
-│   └── tiempos/                       psi en un frame y comparación de tiempos CPU frente a GPU
-│       ├── cpu_hilos_1/               matriz con 1 núcleo (cpu_tiempos.slurm)
-│       ├── cpu_hilos_16/              matriz con 16 núcleos
-│       └── escalabilidad/             tablas y figuras de la escalabilidad por mosaico
+│   ├── tiempos/                       psi en un frame y comparación de tiempos CPU frente a GPU
+│   │   ├── cpu_hilos_1/               matriz con 1 núcleo (cpu_tiempos.slurm)
+│   │   ├── cpu_hilos_16/              matriz con 16 núcleos
+│   │   └── escalabilidad/             tablas y figuras de la escalabilidad por mosaico
+│   └── ladon/                         resultados traídos de Ladón (misma estructura, y salidas/ de Slurm)
 ├── pyproject.toml                     configuración del paquete y de pytest
 ├── requirements.txt                   dependencias de la versión en CPU
 └── requirements-gpu.txt               dependencias de la GPU (clúster)
@@ -193,4 +197,6 @@ TFG_estructuras2D/
 - [x] Validación del radio de corte con g(r) y comparación de criterios
 - [x] Integración con scikit-learn
 - [x] Versión en GPU (programada)
-- [ ] Validación en Ladón: CPU frente a GPU, tiempos y escalabilidad
+- [x] Validación en Ladón: CPU frente a GPU, tiempos y escalabilidad de SIGMA (15/12/2026)
+- [x] Escalabilidad de FLUIDO en GPU
+- [ ] Repetir las medidas de CPU con 1 núcleo en el Gold 5320 y la escalabilidad de FLUIDO en CPU
