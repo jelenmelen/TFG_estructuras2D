@@ -230,7 +230,8 @@ def matriz_confusion(reales, predichas):
 
 def metricas_por_clase(reales, predichas):
     """Precisión, recall, F1 y número de frames de cada clase"""
-    precision, recall, f1, n = precision_recall_fscore_support(reales, predichas, labels=ETIQUETAS, zero_division=0)
+    precision, recall, f1, n = precision_recall_fscore_support(reales, predichas, labels=ETIQUETAS, average=None,
+                                                               zero_division=0)
     filas = []
     for i in range(len(ETIQUETAS)):
         filas.append({

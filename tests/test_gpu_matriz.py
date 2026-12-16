@@ -1,6 +1,6 @@
 """Fila de la matriz en GPU (gpu_matriz) frente a la de CPU (matriz.calcular_fila).
 
-Sin CuPy se saltan todas. En el clúster se lanzan con: sbatch slurm/tests_gpu.slurm
+Sin CuPy o sin GPU se saltan todas. En el clúster se lanzan con: sbatch slurm/tests_gpu.slurm
 """
 
 import numpy as np

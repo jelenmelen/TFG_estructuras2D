@@ -2,7 +2,7 @@
 
 Las vecinas salen en otro orden en cada búsqueda, así que las imágenes solo coinciden salvo redondeo.
 No se usan redes perfectas: ahí φ3 a φ7 son solo redondeo (DECISIONES.md, apartado 3).
-Sin CuPy se saltan todas. En el clúster se lanzan con: sbatch slurm/tests_gpu.slurm
+Sin CuPy o sin GPU se saltan todas. En el clúster se lanzan con: sbatch slurm/tests_gpu.slurm
 """
 
 import numpy as np

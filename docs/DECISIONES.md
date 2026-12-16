@@ -439,6 +439,19 @@ módulo, numpy o cupy, como parámetro" y "garantiza una comparación equitativa
       en paralelo. No es una CPU paralelizada a fondo (por ejemplo, repartiendo los lotes entre procesos). La
       aceleración frente a 16 núcleos es frente a esta implementación, el mismo algoritmo que en GPU (decisión de
       este apartado); no se ha cambiado el código.
+- Cambios pedidos por el cotutor (carta del 16/12/2026):
+  - Tests de GPU sin GPU: con CuPy instalado y sin GPU (un nodo de CPU de Ladón) fallaban 73 de 74 en lugar de
+    saltarse, porque el importorskip solo mira si CuPy se puede importar. Ahora tests/conftest.py
+    (pytest_collection_modifyitems) pregunta a CuPy cuántas GPU hay y, si no hay ninguna o CUDA da error, salta los
+    tests de los ficheros test_gpu_*.py con el motivo «CuPy está instalado, pero no hay ninguna GPU disponible» (se ve
+    con -rs). Comprobado en local con un CuPy falso sin GPU: antes, 73 fallos y 1 pasa; ahora, 74 saltados.
+  - Consecuencia en Ladón: si slurm/tests_gpu.slurm cayera en un nodo donde CuPy no ve la GPU, los tests se
+    saltarían y el trabajo acabaría sin error, así que con --dependency=afterok seguiría la cadena (matriz y
+    escalabilidad en GPU). Por eso tests_gpu.slurm comprueba antes de pytest que cupy.cuda.runtime.getDeviceCount()
+    es mayor que 0 y, si no (o si CUDA da error), termina con error y no se lanza lo que depende de él.
+  - Versiones del entorno de Ladón: requirements-ladon.txt es la salida de pip freeze del entorno tfg (Python 3.12.16,
+    módulo CUDA/12.9.1), sin la línea del propio paquete y con packaging fijado a mano (26.4). Las diferencias con el
+    portátil (Python 3.12.14 y algunas dependencias indirectas) están en docs/ENTORNO_LADON.md, apartado 2.
 
 ## 5. Dónde se buscan las vecinas de psi y las del parche (30/11/2026)
 
@@ -586,6 +599,14 @@ permiten ordenar los clasificadores.
 - Efecto en la clasificación (22 series frente a 21; los resultados con 22 se guardan fuera del repositorio): las 1133
   predicciones de cada una de las 18 combinaciones (12 sin pesos y 6 con 'balanced') son idénticas, y por tanto la
   exactitud balanceada y los fallos de la tabla de arriba también. analizar_fallos.py da lo mismo.
+
+**average=None en las métricas por clase** (carta del cotutor del 16/12/2026): metricas_por_clase llama a
+precision_recall_fscore_support con average=None explícito, porque el cotutor vio un aviso de que el valor por defecto
+cambiará en scikit-learn 1.12. Lo vio en local, con Python 3.13 y scikit-learn 1.10; con scikit-learn 1.9.1 (la del
+portátil y la de Ladón) ese aviso no aparece. average=None ya es el valor por defecto, así que los resultados no
+cambian. Comprobado (16/12/2026): recalculando las métricas por clase a partir de las predicciones guardadas, los 360
+valores (12 combinaciones sin pesos y 6 con 'balanced') son idénticos como texto a los de clasificacion_clases.csv y
+clasificacion_balanced_clases.csv.
 
 
 ## 9. Conjunto ampliado y selección de características (14/12/2026)

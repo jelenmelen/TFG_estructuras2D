@@ -1,0 +1,39 @@
+# Versiones exactas del entorno conda tfg en el clúster Ladón (pip freeze, 16/12/2026).
+# Python 3.12.16 y módulo CUDA/12.9.1 (cupy-cuda12x). Son para reproducir los resultados de Ladón;
+# en el portátil basta requirements.txt. Diferencias con el portátil: docs/ENTORNO_LADON.md, apartado 2.
+# Se ha quitado la línea del propio paquete (se instala con pip install -e .) y packaging se ha fijado
+# a mano (pip freeze daba la ruta local de conda-forge).
+# Uso: pip install -r requirements-ladon.txt && pip install -e .
+certifi==2026.11.20
+cftime==1.6.6.1
+cloudpickle==3.1.3
+contourpy==1.4.0
+cuda-pathfinder==1.9.1
+cupy-cuda12x==14.2.0
+cycler==0.12.1
+fonttools==4.69.1
+ImageIO==2.38.2
+iniconfig==2.3.1
+joblib==1.6.0
+kiwisolver==1.5.1
+lazy-loader==0.6
+matplotlib==3.11.2
+narwhals==2.30.0
+netCDF4==1.7.5.1.post1
+networkx==3.7
+numpy==2.5.5
+packaging==26.4
+pillow==13.0.0
+pluggy==1.7.0
+Pygments==2.21.0
+pyparsing==3.3.3
+pytest==9.2.0
+python-dateutil==4.0.0
+scikit-image==0.26.0
+scikit-learn==1.9.1
+scipy==1.18.1
+setuptools==84.2.1
+threadpoolctl==3.8.0
+tifffile==2026.11.26
+tzdata==2026.6
+wheel==0.48.0

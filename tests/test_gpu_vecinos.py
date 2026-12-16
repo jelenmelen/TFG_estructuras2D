@@ -1,6 +1,6 @@
 """Búsqueda de vecinas en GPU (gpu_vecinos) frente a la de CPU (radio_kdtree y fijas_kdtree).
 
-Sin CuPy se saltan todas. En el clúster se lanzan con: sbatch slurm/tests_gpu.slurm
+Sin CuPy o sin GPU se saltan todas. En el clúster se lanzan con: sbatch slurm/tests_gpu.slurm
 """
 
 import numpy as np

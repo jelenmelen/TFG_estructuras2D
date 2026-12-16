@@ -19,5 +19,17 @@ set -e
 cd ~/TFG_estructuras2D
 
 nvidia-smi
-# -rs: muestra las pruebas saltadas (por ejemplo, si CuPy no se ha podido importar)
+
+# Sin GPU, los tests se saltarían y el trabajo acabaría sin error: con afterok seguiría la cadena.
+# Por eso termina con error si CuPy no ve ninguna GPU (o no puede preguntar a CUDA).
+python - <<'EOF_GPU'
+import sys
+import cupy
+n_gpus = cupy.cuda.runtime.getDeviceCount()
+print(f"GPU vistas por CuPy: {n_gpus}")
+if n_gpus == 0:
+    sys.exit("CuPy no ve ninguna GPU: no se lanzan los tests")
+EOF_GPU
+
+# -rs: muestra las pruebas saltadas (por ejemplo, si CuPy no se ha podido importar o no hay GPU)
 pytest -q -rs tests/test_gpu_compartidos.py tests/test_gpu_vecinos.py tests/test_gpu_hu.py tests/test_gpu_matriz.py

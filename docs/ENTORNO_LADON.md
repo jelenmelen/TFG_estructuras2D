@@ -44,7 +44,28 @@ Datos copiados desde el portátil:
 Para actualizar el código: `git pull` en `~/TFG_estructuras2D`.
 
 **Versiones:** Python 3.12.16, NumPy 2.5.5, SciPy 1.18.1, scikit-learn 1.9.1, CuPy 14.2.0 (`cupy-cuda12x`),
-con el módulo `CUDA/12.9.1`. Son las mismas que en el portátil.
+con el módulo `CUDA/12.9.1`. La lista completa está en `requirements-ladon.txt` (salida de `pip freeze` del
+16/12/2026, sin la línea del propio paquete y con `packaging` fijado a mano, porque `pip freeze` daba la ruta
+local de conda-forge). Para reproducir el entorno: `pip install -r requirements-ladon.txt` y `pip install -e .`.
+
+Comparación con el entorno `tfg` del portátil (`pip freeze`, 16/12/2026):
+
+- Coinciden NumPy, SciPy, scikit-learn, scikit-image, matplotlib, netCDF4, cftime, pytest y el resto de
+  librerías salvo las de abajo.
+- Python: 3.12.14 en el portátil y 3.12.16 en Ladón (campo `python` de los JSON de parámetros de `resultados/`).
+- Difieren solo dependencias indirectas o de instalación, que no intervienen en los cálculos:
+
+| Paquete       | Portátil   | Ladón      |
+| ------------- | ---------- | ---------- |
+| certifi       | 2026.10.23 | 2026.11.20 |
+| cloudpickle   | 3.1.2      | 3.1.3      |
+| fonttools     | 4.68.0     | 4.69.1     |
+| narwhals      | 2.29.0     | 2.30.0     |
+| packaging     | 26.3       | 26.4       |
+| setuptools    | 83.0.0     | 84.2.1     |
+| wheel         | 0.47.0     | 0.48.0     |
+
+- Solo en Ladón: `cupy-cuda12x` 14.2.0 y su dependencia `cuda-pathfinder` 1.9.1.
 
 ## 3. Trabajos de Slurm
 
@@ -87,8 +108,10 @@ python scripts/tiempos/comparar_escalabilidad.py
 ```
 
 - `--dependency=afterok:$T`: el trabajo espera en la cola hasta que el trabajo T termine sin error; si T falla, no
-  se ejecuta (lo mismo con M). Las variables solo duran la sesión: si se sale de Ladón, se usan los números a mano
-  (`squeue -u USUARIO`). `comparar_cpu_gpu.slurm` necesita además la matriz y las predicciones de `cpu_matriz.slurm`.
+  se ejecuta (lo mismo con M). `tests_gpu.slurm` termina con error si CuPy no ve ninguna GPU (desde el 16/12/2026):
+  sin GPU los tests se saltarían y la cadena seguiría (DECISIONES.md, apartado 4). Las variables solo duran la
+  sesión: si se sale de Ladón, se usan los números a mano (`squeue -u USUARIO`). `comparar_cpu_gpu.slurm`
+  necesita además la matriz y las predicciones de `cpu_matriz.slurm`.
 - `--cpus-per-task=1`: pide 1 núcleo en lugar de los 16 que piden por defecto `cpu_tiempos.slurm` y
   `cpu_escalabilidad.slurm`. Usan los núcleos que asigna Slurm, y ese número va en el nombre de la salida
   (`resultados/tiempos/cpu_hilos_1/`, `escalabilidad_SIGMA_cpu_hilos_1.csv`). Con el límite de 16 CPU, los

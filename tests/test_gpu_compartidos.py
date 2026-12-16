@@ -1,7 +1,7 @@
 """Comparación NumPy frente a CuPy de los módulos compartidos (periodicidad y parámetros de orden)
 y de las tablas de Vecinos en la GPU (la búsqueda se hace en la CPU). momentos_hu irá con Hu en GPU.
 
-Sin CuPy se saltan todas. En el clúster se lanzan con: sbatch slurm/tests_gpu.slurm
+Sin CuPy o sin GPU se saltan todas. En el clúster se lanzan con: sbatch slurm/tests_gpu.slurm
 """
 
 import numpy as np

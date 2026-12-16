@@ -29,6 +29,9 @@ pip install -e .
 La versión en GPU usa CuPy (`requirements-gpu.txt`, CUDA 12.x).
 Solo hace falta en el clúster o en un ordenador con GPU NVIDIA.
 
+Las versiones exactas del entorno de Ladón (`pip freeze`, con CuPy) están en `requirements-ladon.txt`.
+Sirven para reproducir los resultados del clúster; en el portátil basta `requirements.txt`.
+
 La configuración del clúster Ladón está en [docs/ENTORNO_LADON.md](docs/ENTORNO_LADON.md).
 
 ## Datos
@@ -184,7 +187,8 @@ TFG_estructuras2D/
 │   └── ladon/                         resultados traídos de Ladón (misma estructura, y salidas/ de Slurm)
 ├── pyproject.toml                     configuración del paquete y de pytest
 ├── requirements.txt                   dependencias de la versión en CPU
-└── requirements-gpu.txt               dependencias de la GPU (clúster)
+├── requirements-gpu.txt               dependencias de la GPU (clúster)
+└── requirements-ladon.txt             versiones exactas del entorno de Ladón (pip freeze)
 ```
 
 ## Estado
