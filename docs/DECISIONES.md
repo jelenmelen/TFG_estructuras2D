@@ -764,4 +764,55 @@ segundos.
 - Cada serie parte del último frame de un fichero de HSSS_2D, y los frames de un fichero no son independientes.
 - Una sola semilla.
 
-**Resultados:** pendientes de ejecutar en Ladón.
+**Resultados en Ladón** (17/12/2026; trabajos 109551 a 109554, todos COMPLETED; copiados en resultados/ladon/). 1408 y
+737 filas, sin ningún NaN.
+
+Acierto (exactitud, %) en los frames que cuentan (1040 en el bloque 1 y 640 en el 3):
+
+| Clasificador  | B1, psi | B1, Hu | B1, psi + Hu | B3, psi | B3, Hu | B3, psi + Hu |
+| ------------- | ------- | ------ | ------------ | ------- | ------ | ------------ |
+| kNN           | 100,0   | 99,9   | 100,0        | 93,4    | 86,1   | 95,2         |
+| Random forest | 99,9    | 93,8   | 99,1         | 99,7    | 76,3   | 99,8         |
+| SVM           | 100,0   | 99,9   | 100,0        | 94,4    | 90,5   | 92,3         |
+| MLP           | 100,0   | 99,1   | 100,0        | 94,1    | 86,1   | 91,9         |
+
+- Bloque 1: con psi hay como mucho 1 fallo de 1040. Los fallos de Hu están sobre todo en random forest (64).
+- Bloque 3: los estados intermedios están puestos a propósito para que unos clasificadores fallen más que otros (cotutor).
+  Sumando las 12 combinaciones hay 642 fallos:
+  - 611 (95 %) son de HEX-p60, todos por encima de T = 0,5, la T máxima de HEX en el entrenamiento. A T = 0,5 no falla
+    ninguno. Con psi y con psi + Hu empiezan entre T = 1,5 y 1,7 (HEX se predice como H y, en MLP con psi + Hu, también
+    como FLUIDO). Con Hu empiezan antes: en random forest falla casi todo desde T = 0,7 (lo predice como SQ).
+  - 23 son de SQ-p8 a T = 0,275, en los frames 1 a 3, la primera temperatura ya etiquetada como FLUIDO.
+  - 8 son de SIGMA-p12 a T = 0,375 (FLUIDO predicho como SIGMA, random forest con Hu), también la primera con FLUIDO.
+  - Random forest con psi y con psi + Hu acierta los 160 frames de HEX-p60, pero con una probabilidad media de HEX que
+    baja a 0,62 y 0,46 a T = 2.
+
+Matriz de GPU frente a la de CPU (mismas tolerancias que en el apartado 4, sin cambiarlas):
+- float64, bloque 1: ningún valor fuera de tolerancia.
+- float64, bloque 3: 1 valor fuera, hu7_media en el frame 9 de movie-l1.40-SQ-p8-T0.25.nc (SQ, T = 0,25): CPU
+  0,227763561296 y GPU 0,227763559066 (abs 2,2e-9, con un umbral de 1,2e-9). hu7_std cambia 3,9e-9, dentro de tolerancia.
+  - Las otras 24 características de ese frame coinciden hasta 5e-13, así que las vecinas son las mismas.
+  - Explicación: cancelación en φ7 = w·a − u·b. Si el cambio es de una sola partícula, los de la media y la desviación
+    dan para ella |φ7| ≈ 1,6e-20 y un cambio de φ7 de 1,6e-25. Como φ7 es casi nulo, es un error relativo de 1e-5, y
+    el logaritmo lo convierte en ≈ 4,5e-6 (2,2e-9 en la media de 2024 partículas).
+  - El tamaño es el esperable: en los 1133 frames de HSSS_2D, al invertir el orden de las vecinas, el error de φ7 en las
+    partículas más sensibles es de 1e-13 a 2e-12 veces √(φ3·φ4³), la escala de los términos que se restan (del orden de
+    5e-13 en SQ, con las medianas del apartado 3).
+  - Medido en Ladón (17/12/2026, en CPU): hay una partícula así, la 1051, con |φ7| = 1,56e-20 (−19,8081 con el logaritmo), y
+    en ese frame ninguna pareja cambia de lado del corte de psi en float32 (la más cercana, a 1,05e-4 de rc).
+    Al invertir el orden de las vecinas, también en CPU, su valor cambia 4,8e-8.
+  - No medido: los ≈ 4,5e-6 de la GPU están deducidos del cambio de la media, no leídos de la partícula en la GPU. Los
+    dos cambios se entienden como redondeo en un φ7 casi nulo, y que el de la GPU sea mayor se atribuye a que allí es
+    distinto el orden de las operaciones, no solo el de las vecinas.
+- float32: en cada bloque, las psi que se salen lo hacen todas en un único frame, el mismo para todas: el 5 de
+  movie-l1.40-SQ-p9-T0.35.nc en el bloque 1 (11 de las 12) y el 3 de movie-l1.40-HEX-p60-T2.nc en el 3 (7 de las 12).
+  Cambian hasta 2,9e-4 y 3,2e-4; en los demás frames, 4,3e-7 como mucho.
+  - Causa: una pareja justo por encima de rc que en float32 cae dentro del corte. Confirmado en Ladón (17/12/2026)
+    contando las vecinas en float64 y en float32 (en CPU, con el mismo criterio que el kernel). Cambia una sola pareja
+    en cada frame:
+    - SQ-p9-T0.35, frame 5: partículas 1482 y 1668, con r/rc − 1 = 5,04e-8; pasan de 4 a 5 vecinas.
+    - HEX-p60-T2, frame 3: partículas 66 y 2657, con r/rc − 1 = 1,37e-6; pasan de 5 a 6 vecinas.
+  - El tamaño cuadra: en 10 frames de HSSS_2D (fluido o T > 0,3), cambiar a mano la pareja más cercana a rc mueve las
+    medias de psi de 2e-5 a 2e-4 (medianas, según k), y 4e-4 como mucho.
+  - hu5, hu6 y hu7_media se salen en 122, 86 y 118 frames (bloque 1) y en 39, 25 y 42 (bloque 3), por los cambios de
+    signo, como en HSSS_2D (apartado 4).

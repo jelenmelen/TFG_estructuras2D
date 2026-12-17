@@ -30,6 +30,7 @@ import os
 import platform
 import time
 from datetime import date
+from decimal import ROUND_HALF_UP, Decimal
 from pathlib import Path
 
 import matplotlib
@@ -77,6 +78,14 @@ REJILLA = "#e7e7e7"
 def con_coma(numero, formato="g"):
     """Número con coma decimal, como en la memoria"""
     return format(numero, formato).replace(".", ",")
+
+
+def porcentaje(fraccion):
+    """Fracción en %, con un decimal y coma. Los empates redondean hacia arriba (76,25 -> 76,3); format los
+        redondea al par (76,2)"""
+    valor = Decimal(str(round(100 * fraccion, 6)))      # sin el error de redondeo de la multiplicación
+    redondeado = valor.quantize(Decimal("0.1"), rounding=ROUND_HALF_UP)
+    return con_coma(redondeado, "f")
 
 
 def _eje_con_coma(valor, _posicion):
@@ -253,7 +262,7 @@ def dibujar_confusion(confusiones, resumenes, ruta):
                         color = "white" if fraccion[i, j] > 0.5 else "black"
                         eje.text(j, i, confusion[i, j], ha="center", va="center", color=color, fontsize=9)
             eje.axhline(len(cl.ETIQUETAS) - 0.5, color="black", linewidth=1.2)
-            exactitud = con_coma(100 * exactitudes[combinacion], ".1f")
+            exactitud = porcentaje(exactitudes[combinacion])
             eje.set_title(f"{NOMBRES[combinacion[0]]}, {NOMBRES_CONJUNTO[combinacion[1]]}: {exactitud} %", fontsize=10)
             eje.set_xticks(range(len(cl.ETIQUETAS)), cl.ETIQUETAS, fontsize=8, rotation=30)
             eje.set_yticks(range(len(nombres_filas)), nombres_filas, fontsize=8)
