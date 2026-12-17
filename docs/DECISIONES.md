@@ -303,7 +303,8 @@ módulo, numpy o cupy, como parámetro" y "garantiza una comparación equitativa
   - Clasificación: la misma validación que clasificar.py (sin pesos, semilla 0) con cada matriz de GPU, comparando la
     exactitud balanceada y las predicciones de cada frame con las de CPU.
 - Medidas de tiempo CPU frente a GPU, tiempos.py y scripts/tiempos/comparar_tiempos.py (09/12/2026):
-  - CPU: slurm/cpu_tiempos.slurm en ladon_v4_short, lanzado con 1 y con 16 núcleos. OMP_NUM_THREADS,
+  - CPU: slurm/cpu_tiempos.slurm, lanzado con 1 y con 16 núcleos (primero en ladon_v4_short y, desde el 17/12/2026, en
+    los nodos de la Blackwell, sin pedir GPU; apartado 6). OMP_NUM_THREADS,
     OPENBLAS_NUM_THREADS y los hilos de cKDTree, iguales al número de núcleos. Escribe la matriz completa en
     resultados/tiempos/cpu_hilos_N/ (no toca resultados/matriz/cpu/).
   - Con varios hilos, OpenBLAS puede sumar en otro orden: la matriz se compara con resultados/matriz/cpu/matriz.csv
@@ -327,11 +328,12 @@ módulo, numpy o cupy, como parámetro" y "garantiza una comparación equitativa
     En GPU (32 GB) caben las tablas de vecinas (~2 GB con m = 32) y el lote; el nodo pide 16G de RAM. La columna
     gpu_memoria_pool_mb es la memoria que tiene reservada el memory pool de CuPy al terminar cada repetición: como
     el pool guarda los bloques liberados, es aproximadamente el máximo usado hasta entonces (no el instante).
-  - Memoria medida en Ladón (SIGMA, 15/12/2026). Son dos medidas distintas:
+  - Memoria medida en Ladón (SIGMA, 17/12/2026; escalabilidad_SIGMA_*_resumen.txt y gpu_escalabilidad_SIGMA_<tipo>.csv, en
+    resultados/ladon/tiempos/escalabilidad/). Son dos medidas distintas:
     - memoria_max_mb ("memoria máx. (MB)" en los resúmenes) es el pico de RAM del proceso en la CPU
-      (escalabilidad.memoria_max_mb, con ru_maxrss). En CPU, con m = 32: 8377 MB con 16 núcleos y 7759 MB con 1
-      (se esperaban ~10 GB). En el trabajo de GPU vale ~800 MB ya con m = 1 y ~1 GB con m = 32 (1019 MB en float64, 998 en float32): incluye el
-      contexto de CUDA y CuPy, y no es memoria de la GPU.
+      (escalabilidad.memoria_max_mb, con ru_maxrss). En CPU, con m = 32: 8378 MB con 16 núcleos y 7758 MB con 1
+      (se esperaban ~10 GB). En el trabajo de GPU vale ~800 MB ya con m = 1 y ~1 GB con m = 32 (974 MB en float64, 999 en
+      float32): incluye el contexto de CUDA y CuPy, y no es memoria de la GPU.
     - gpu_memoria_pool_mb (gpu_matriz.memoria_gpu) es la memoria de la GPU reservada por el pool: con m = 32,
       9066 MB en float64 y 7042 MB en float32 (84 y 42 MB con m = 1). La estimación de ~2 GB solo contaba las
       tablas de vecinas; aun así cabe de sobra en los 32 GB, y los 16G de RAM del nodo también sobran.
@@ -360,66 +362,123 @@ módulo, numpy o cupy, como parámetro" y "garantiza una comparación equitativa
     - float32: psi hasta 3,9e-7. Solo se salen hu5_media, hu6_media y hu7_media (119, 81 y 107 frames, hasta 0,034).
     - Clasificación: la misma exactitud balanceada en todas las combinaciones y 0 predicciones distintas, en las dos
       precisiones.
-  - Todas las medidas de CPU (1 y 16 núcleos) son del Xeon Gold 5320; las de 1 núcleo se repitieron con el nodo
-    fijado (apartado 6).
   - Las matrices de cpu_tiempos (1 y 16 núcleos) son idénticas a la de cpu_matriz (comprobar_matriz.txt).
-  - Tiempos de la matriz (1133 frames, total sin la lectura): CPU con 1 núcleo 96,7 s, con 16 núcleos 74,6 s;
-    GPU float64 6,46 s y float32 6,89 s. Aceleración del total: 15,0 y 11,6 en float64 (frente a 1 y a 16
-    núcleos), 14,0 y 10,8 en float32.
-    - Por etapa, frente a 16 núcleos: t_imagenes 48,6 (float64) y 79,2 (float32), t_vecinos_parche 16,0 y 22,8.
-      Frente a 1 núcleo: t_imagenes 62,3 y 101,7, t_vecinos_parche 21,7 y 30,9.
-      t_psi solo 1,7: en float64 es la etapa más lenta en GPU (1,8 ms por frame, un tercio del total).
-    - Con N = 2048, float32 no es más rápido en el total. Su t_momentos tiene media 1,97 ms y mediana 0,82 ms:
-      hay frames lentos.
-  - Escalabilidad de SIGMA (m = 1 a 32, N = 2048 a 2,1M), mediana por frame: GPU float64 de 4,6 ms a 919 ms y
-    float32 de 4,1 a 343 ms; CPU con 1 núcleo de 74 ms a 78,1 s y con 16 de 62 ms a 61,4 s.
-    - Aceleración frente a 16 núcleos: de 13 a ~67–69 en float64 (estable desde m = 8) y de 15 a ~180 en float32.
-    - Frente a 1 núcleo: de 16 a 84–86 en float64 (desde m = 8) y de 18 a 217 con m = 8 y 228–230 desde m = 16 en
-      float32.
-    - Comprobación frente a m = 1: float64 hasta 2,1e-13, CPU (1 y 16 núcleos) hasta 7,0e-12 y float32 hasta
-      1,07e-2 (1 valor por encima de tolerancia desde m = 16), como se esperaba.
-  - Escalabilidad de FLUIDO (prueba de divergencia de la carta del 04/12; último frame de movie-l1.40-FLU-p5-T0.2.nc,
-    N = 2024, de 2024 a 2,07M partículas; GPU en el trabajo 108872):
-    - Mediana por frame: GPU float64 de 4,7 ms a 896 ms y float32 de 4,3 a 339 ms; CPU con 1 núcleo de 72 ms a 76,6 s
-      y con 16 de 55 ms a 57,7 s.
-    - Aceleración frente a 16 núcleos: de 12 a 64–66 en float64 (desde m = 8) y de 13 a 164 con m = 8 y 170–175 desde
-      m = 16 en float32. Frente a 1 núcleo: de 15 a 86–91 (float64) y de 17 a 226–241 (float32), desde m = 8.
-    - Comprobación frente a m = 1: float64 hasta 1,3e-13, CPU hasta 3,5e-12 y float32 hasta 5,7e-3 (1 valor por
-      encima de tolerancia, solo con m = 32).
-    - Memoria con m = 32: RAM del proceso en CPU 6692 MB (1 núcleo) y 6925 MB (16); pool de la GPU 10178 MB en
-      float64 y 7804 MB en float32.
-  - FLUIDO frente a SIGMA con m = 32 (divergencia de warps):
-    - Total de la GPU: 896 frente a 919 ms en float64 (−3 %) y 339 frente a 343 ms en float32 (−1 %), con un 1,2 %
+  - **Tiempos del 15/12/2026 (histórico, solo como referencia).** La CPU era un Gold 5320 (ladon_v4_short) y la GPU estaba en
+    un nodo con un Gold 6548Y+. No se usan para comparar CPU y GPU: valen los del 17/12/2026, más abajo. Ficheros en
+    resultados/ladon/tiempos_gold5320/.
+    - Matriz (1133 frames, total sin la lectura; comparar_tiempos.txt): 96,7 s con 1 núcleo y 74,6 s con 16.
+    - Mosaico con m = 32, mediana por frame (escalabilidad_<clase>.txt): SIGMA, 78,1 s con 1 núcleo y 61,4 s con 16; FLUIDO,
+      76,6 y 57,7 s.
+- **Tiempos en nodos idénticos (17/12/2026).** Todas las comparaciones CPU–GPU son con el mismo hardware: CPU en ladon28 (Xeon
+  Gold 6548Y+, 1 y 16 núcleos) y GPU en ladon27 (RTX PRO 4500 Blackwell, en un nodo con la misma CPU). Nodos y trabajos, en
+  el apartado 6. Los ficheros que se citan están en resultados/ladon/tiempos/; «calculado» indica un cociente o una resta
+  hechos a partir del fichero citado.
+  - **Matriz de 1133 frames** (total en s, sin la lectura; comparar_tiempos.txt):
+
+    | Etapa            | CPU 1 núcleo | CPU 16 núcleos | GPU float64 | GPU float32 |
+    | ---------------- | ------------ | -------------- | ----------- | ----------- |
+    | t_arbol          | 0,50         | 0,50           | —           | —           |
+    | t_copia          | —            | —              | 0,06        | 0,06        |
+    | t_d1             | 1,98         | 3,62           | 0,59        | 0,55        |
+    | t_vecinos_psi    | 5,67         | 6,51           | 0,51        | 0,44        |
+    | t_psi            | 2,32         | 2,39           | 1,67        | 1,73        |
+    | t_vecinos_parche | 12,21        | 12,21          | 0,72        | 0,50        |
+    | t_imagenes       | 30,35        | 30,56          | 0,69        | 0,39        |
+    | t_momentos       | 10,28        | 10,17          | 0,85        | 0,93        |
+    | t_resumen_hu     | 0,33         | 0,33           | 0,24        | 0,26        |
+    | total            | 63,65        | 66,28          | 5,32        | 4,86        |
+
+    - Mediana por frame: 53,5 ms con 1 núcleo, 56,5 ms con 16, 4,72 ms en float64 y 4,12 ms en float32
+      (comparar_tiempos.txt).
+    - Aceleración del total, frente a 1 y a 16 núcleos: 11,95 y 12,45 en float64; 13,10 y 13,64 en float32. Por etapa, la mayor
+      es la de t_imagenes (44,1 y 44,4 en float64; 78,7 y 79,2 en float32) y después t_vecinos_parche (17,0 en float64 y 24,2
+      en float32, con 1 y con 16). t_psi se queda en 1,3–1,4 (comparar_tiempos.txt).
+    - t_psi es la etapa más lenta en GPU: el 31 % del total en float64 y el 36 % en float32 (calculado, comparar_tiempos.csv).
+    - float32 tarda un 9 % menos que float64 en el total (calculado, comparar_tiempos.csv). Con N = 2048 la precisión influye
+      poco. El frame más lento en float32 tarda 47 ms (el 0 de HEX-p100-T0.1) y los demás, menos de 6
+      (gpu_matriz/gpu_matriz_tiempos_float32.csv).
+    - Las características son las mismas: las matrices de CPU con 1 y 16 núcleos son idénticas a la de referencia
+      (cpu_hilos_1/comprobar_matriz.txt y cpu_hilos_16/comprobar_matriz.txt), y las de GPU (gpu_matriz/) lo son, byte a byte,
+      a las del 15/12/2026. Por eso sigue valiendo la comparación de arriba (resultados/ladon/matriz/analisis/comparar_cpu_gpu.txt).
+  - **Por qué la matriz tarda algo más con 16 núcleos que con 1:**
+    - Medido: 2,63 s más (un 4 %). Son casi todo de las dos etapas con las consultas más cortas de cKDTree: t_d1, 1,63 s más, y
+      t_vecinos_psi, 0,84 s más, el 94 % de la diferencia. Las demás cambian 0,21 s como mucho (calculado, comparar_tiempos.csv).
+    - Medido: t_d1 tarda más con 16 núcleos en los 1133 frames, y el total, en 1103 (calculado,
+      cpu_hilos_1/matriz_tiempos.csv y cpu_hilos_16/matriz_tiempos.csv).
+    - Explicación: en este código solo usan varios hilos las consultas de cKDTree. Con ~2000 partículas, t_d1 dura 1,6 ms por
+      frame con 1 núcleo (mediana, comparar_tiempos.txt) y repartirla entre 16 hilos cuesta más de lo que ahorra. La búsqueda
+      del parche, más larga, también los usa, pero se queda igual (12,21 s), y las demás etapas no los usan: nada lo compensa.
+    - Medido: al crecer N se invierte. En SIGMA, el cociente 1 núcleo / 16 del total es 0,95 con m = 1, 1,06 con m = 2 y 1,14 con
+      m = 32, y el de t_d1 pasa de 0,50 a 4,26 (calculado, escalabilidad/escalabilidad_SIGMA.csv).
+    - No medido: el coste de lanzar y coordinar los hilos (no se ha usado un perfilador), ni por qué t_d1 vuelve a ir peor con
+      16 en m = 4 (0,65 en SIGMA y 0,60 en FLUIDO) después de ir mejor en m = 2 (1,44 y 1,37) (calculado,
+      escalabilidad/escalabilidad_<clase>.csv).
+  - **Escalabilidad por mosaico** (mediana por frame; escalabilidad/escalabilidad_SIGMA.txt y escalabilidad_FLUIDO.txt):
+
+    | Clase y mosaico | N         | CPU 1 núcleo | CPU 16 núcleos | GPU float64 | GPU float32 |
+    | --------------- | --------- | ------------ | -------------- | ----------- | ----------- |
+    | SIGMA, m = 1    | 2048      | 53,05 ms     | 55,61 ms       | 4,97 ms     | 4,17 ms     |
+    | SIGMA, m = 8    | 131 072   | 3,75 s       | 3,40 s         | 57,35 ms    | 22,20 ms    |
+    | SIGMA, m = 32   | 2 097 152 | 61,56 s      | 54,12 s        | 922,02 ms   | 342,13 ms   |
+    | FLUIDO, m = 1   | 2024      | 46,23 ms     | 47,85 ms       | 4,66 ms     | 4,16 ms     |
+    | FLUIDO, m = 8   | 129 536   | 3,51 s       | 3,16 s         | 55,91 ms    | 21,66 ms    |
+    | FLUIDO, m = 32  | 2 072 576 | 57,75 s      | 51,60 s        | 896,29 ms   | 337,52 ms   |
+
+    Aceleración del total (mismos ficheros):
+
+    | Clase y mosaico     | float64 / 1 núcleo | float64 / 16 núcleos | float32 / 1 núcleo | float32 / 16 núcleos |
+    | ------------------- | ------------------ | -------------------- | ------------------ | -------------------- |
+    | SIGMA, m = 1        | 10,7               | 11,2                 | 12,7               | 13,4                 |
+    | SIGMA, m = 8        | 65,5               | 59,3                 | 169,2              | 153,2                |
+    | SIGMA, m = 16 a 32  | 66,8–67,4          | 58,7–60,7            | 179,0–180,5        | 158,2–162,4          |
+    | FLUIDO, m = 1       | 9,9                | 10,3                 | 11,1               | 11,5                 |
+    | FLUIDO, m = 8       | 62,7               | 56,6                 | 161,9              | 146,1                |
+    | FLUIDO, m = 16 a 32 | 64,4–64,9          | 57,6–58,0            | 171,1–171,7        | 152,9–154,0          |
+
+    - La aceleración se estabiliza desde m = 8 en float64 y desde m = 16 en float32.
+    - Comprobación frente a m = 1, diferencia máxima (mismos ficheros). SIGMA: float64 2,1e-13, CPU (1 y 16 núcleos) 7,0e-12 y
+      float32 1,07e-2 (1 valor por encima de tolerancia desde m = 16). FLUIDO: float64 1,3e-13, CPU 3,5e-12 y float32
+      5,7e-3 (1 valor, solo con m = 32). En float32 se esperaba.
+    - Memoria de FLUIDO con m = 32: RAM del proceso en CPU 6716 MB (1 núcleo) y 6923 MB (16)
+      (escalabilidad/escalabilidad_FLUIDO_cpu_hilos_<N>_resumen.txt); pool de la GPU 10178 MB en float64 y 7804 MB en
+      float32 (escalabilidad/gpu_escalabilidad_FLUIDO_<tipo>.csv). La de SIGMA está más arriba.
+  - **FLUIDO frente a SIGMA con m = 32** (divergencia de warps, prueba de la carta del 04/12; calculado,
+    escalabilidad/escalabilidad_SIGMA.csv y escalabilidad_FLUIDO.csv). FLUIDO es el último frame de
+    movie-l1.40-FLU-p5-T0.2.nc (N = 2024):
+    - Total de la GPU: 896 frente a 922 ms en float64 (−3 %) y 338 frente a 342 ms en float32 (−1 %), con un 1,2 %
       menos de partículas. En el total no se ve penalización.
     - Por etapa, en float32 las del kernel tardan más: t_vecinos_psi 13,0 frente a 9,5 ms (+36 %), t_d1 5,5 frente a
-      4,4 (+25 %) y t_vecinos_parche 17,2 frente a 16,1 (+7 %). En float64 cambian menos de un 5 %. t_psi sube un
+      4,4 (+25 %) y t_vecinos_parche 17,3 frente a 16,1 (+7 %). En float64 cambian menos de un 5 %. t_psi sube un
       11 % (float64) y un 30 % (float32). Son etapas de milisegundos: el total lo marcan t_imagenes y t_momentos
       (~750 de los ~900 ms en float64).
-    - El pool de la GPU es un 11–12 % mayor en FLUIDO (10178 frente a 9066 MB en float64). Probablemente porque las
-      tablas (N, M) se rellenan hasta el máximo de vecinas, que en el fluido es mayor; no se ha comprobado.
+    - El pool de la GPU es un 11–12 % mayor en FLUIDO (10178 frente a 9066 MB en float64;
+      escalabilidad/gpu_escalabilidad_<clase>_<tipo>.csv). Probablemente porque las tablas (N, M) se rellenan hasta el máximo
+      de vecinas, que en el fluido es mayor; no se ha comprobado.
     - Limitaciones: un solo frame de cada clase. FLUIDO tiene además menos vecinas de media (3,97 frente a 5 con
       rc = 1,3·d1), así que la comparación mezcla la variabilidad y el número de vecinas. La divergencia no se mide
       directamente (sin perfilador): solo se ve su efecto en los tiempos.
-  - Uso de los hilos en la CPU: con 16 núcleos la CPU solo va ~1,3 veces más rápido que con 1. Cociente de tiempos
-    (1 núcleo / 16) por etapa:
+  - **Uso de los hilos en la CPU.** Con 16 núcleos la CPU va como mucho ~1,14 veces más rápido que con 1, y con los 1133 frames
+    algo más lento. Cociente de tiempos (1 núcleo / 16) por etapa (calculado, comparar_tiempos.csv y
+    escalabilidad/escalabilidad_<clase>.csv; la última columna es el histórico del Gold 5320,
+    ../tiempos_gold5320/comparar_tiempos.csv):
 
-    | Etapa            | Matriz (1133 frames) | SIGMA, m = 32 | FLUIDO, m = 32 |
-    | ---------------- | -------------------- | ------------- | -------------- |
-    | t_arbol          | 1,08                 | 1,08          | 1,06           |
-    | t_d1             | 1,10                 | 4,95          | 5,21           |
-    | t_vecinos_psi    | 1,30                 | 1,74          | 1,88           |
-    | t_psi            | 1,06                 | 1,07          | 1,04           |
-    | t_vecinos_parche | 1,36                 | 1,48          | 1,51           |
-    | t_imagenes       | 1,28                 | 1,13          | 1,20           |
-    | t_momentos       | 1,41                 | 1,12          | 1,21           |
-    | total            | 1,30                 | 1,27          | 1,33           |
+    | Etapa            | Matriz (1133 frames) | SIGMA, m = 32 | FLUIDO, m = 32 | Matriz, Gold 5320 (histórico) |
+    | ---------------- | -------------------- | ------------- | -------------- | ----------------------------- |
+    | t_arbol          | 0,99                 | 1,00          | 0,99           | 1,08                          |
+    | t_d1             | 0,55                 | 4,26          | 4,19           | 1,11                          |
+    | t_vecinos_psi    | 0,87                 | 1,57          | 1,69           | 1,30                          |
+    | t_psi            | 0,97                 | 0,97          | 1,00           | 1,06                          |
+    | t_vecinos_parche | 1,00                 | 1,34          | 1,36           | 1,36                          |
+    | t_imagenes       | 0,99                 | 1,01          | 0,99           | 1,28                          |
+    | t_momentos       | 1,01                 | 1,03          | 0,99           | 1,41                          |
+    | total            | 0,96                 | 1,14          | 1,12           | 1,30                          |
 
     - Solo usan varios hilos las consultas de cKDTree: query en d1 (vecinos.fijas_kdtree) y query_ball_point en las
-      dos búsquedas (vecinos.radio_kdtree), con workers = hilos. Por eso t_d1 llega a ~5 con m = 32.
+      dos búsquedas (vecinos.radio_kdtree), con workers = hilos. Por eso t_d1 llega a ~4 con m = 32.
     - No usan hilos:
       - La construcción del árbol (cKDTree no tiene workers): t_arbol.
       - Lo que se hace después de cada consulta: contar las listas (map(len)), concatenarlas, la imagen mínima y
-        _desde_parejas (argsort y asignación). Por eso las búsquedas se quedan en 1,5–1,9.
+        _desde_parejas (argsort y asignación). Por eso las búsquedas se quedan en 1,3–1,7.
       - Las operaciones elemento a elemento de NumPy (exp en psi y en las imágenes, logaritmo y resúmenes): NumPy no
         las reparte en hilos y OMP_NUM_THREADS no les afecta.
       - Los matmul de imagenes_parche (32×M · M×32 por partícula) y momentos_hu (4×32 · 32×32): son muchas matrices
@@ -433,8 +492,8 @@ módulo, numpy o cupy, como parámetro" y "garantiza una comparación equitativa
       - Un matmul grande (4096×1024 · 1024×1024) baja de 0,23 a 0,12 s: OpenBLAS sí aprovecha los hilos, pero no con
         las matrices pequeñas de este código.
       - No se ha medido por qué el matmul pequeño tarda más con 6 hilos.
-    - El 1,1–1,4 de t_imagenes y t_momentos no se explica por el código y no se ha medido de dónde sale. En la matriz
-      y en FLUIDO, 1 y 16 núcleos corrieron en el mismo nodo (ladon17), así que no viene de cambiar de nodo.
+    - En el Gold 5320 t_imagenes y t_momentos iban 1,1–1,4 veces más rápido con 16 núcleos, aunque no usan hilos. En el 6548Y+
+      esa diferencia no aparece (0,99–1,03). No se ha medido de dónde salía.
     - Limitación de la referencia de CPU: con 16 núcleos es el mismo código NumPy, con solo las consultas del árbol
       en paralelo. No es una CPU paralelizada a fondo (por ejemplo, repartiendo los lotes entre procesos). La
       aceleración frente a 16 núcleos es frente a esta implementación, el mismo algoritmo que en GPU (decisión de
@@ -484,7 +543,8 @@ Las medidas locales se hacen en un portátil con un i7-1255U: 10 núcleos físic
 matriz_parametros.json el modelo y los hilos lógicos. También se guardan las variables
 OMP_NUM_THREADS y OPENBLAS_NUM_THREADS.
 
-En Ladón (09/12/2026), las medidas de CPU van en ladon_v4_short y el modelo queda en el JSON de parámetros y en
+En Ladón (09/12/2026), las medidas de CPU van en ladon_v4_short (hasta el 17/12/2026, ver el cambio
+de abajo) y el modelo queda en el JSON de parámetros y en
 lscpu.txt de cada medida (resultados/tiempos/cpu_hilos_N/). El del nodo de GPU queda en
 resultados/matriz/gpu/gpu_lscpu.txt (gpu_matriz.slurm), para anotar los dos si no coinciden (apartado 4).
 
@@ -493,9 +553,9 @@ ladon_v4_short no es homogénea:
 
 | Nodo                                       | Modelo de CPU            | Núcleos | Frecuencia (base / máx.) | L3      |
 | ------------------------------------------ | ------------------------ | ------- | ------------------------ | ------- |
-| ladon_v4_short: medidas con 1 y 16 núcleos | Intel Xeon Gold 5320     | 2 × 26  | 2,2 / 3,4 GHz            | 78 MB   |
+| ladon_v4_short: 1 y 16 núcleos (histórico) | Intel Xeon Gold 5320     | 2 × 26  | 2,2 / 3,4 GHz            | 78 MB   |
 | ladon_v4_short: cpu_matriz                 | Intel Xeon Silver 4210R  | 2 × 10  | 2,4 / 3,2 GHz            | 27,5 MB |
-| gpu_v4_short (nodo de la GPU)              | Intel Xeon Gold 6548Y+   | 2 × 32  | — / 4,1 GHz              | 120 MB  |
+| gpu_v4_short: GPU y, desde el 17/12, CPU   | Intel Xeon Gold 6548Y+   | 2 × 32  | — / 4,1 GHz              | 120 MB  |
 
 - En las medidas de GPU la CPU solo lee los ficheros y hace los resúmenes, así que su modelo influye poco;
   se anotan los tres en la memoria, como pidió el cotutor.
@@ -520,15 +580,24 @@ misma CPU y la misma GPU, sin mezclar equipos.
 - Nodos ladon27, 28 y 29 de gpu_v4_short: Xeon Gold 6548Y+ (64 CPU) y RTX PRO 4500 Blackwell. cpu_tiempos.slurm,
   cpu_escalabilidad.slurm y cpu_grandes.slurm van ahí sin pedir GPU, con --exclude=ladon25,ladon301,ladon[30502-30503] (los
   nodos de la partición con otras GPU). Guardan el nodo en lscpu.txt y paran si el modelo no es el 6548Y+.
-- Se repiten cpu_tiempos (1 y 16 núcleos), cpu_escalabilidad (SIGMA y FLUIDO, 1 y 16) y gpu_matriz (en
-  resultados/tiempos/gpu_matriz/, sin tocar resultados/matriz/gpu/). Motivo de repetir gpu_matriz: en float32 un solo
-  frame tardó 1,27 s y sube la media a 6,1 ms (mediana 4,8). La escalabilidad de GPU no se repite: ya es de esos nodos.
-- Las medidas del Gold 5320 no se borran: quedan como histórico en resultados/tiempos_gold5320/. Hasta tener las nuevas,
-  los tiempos de CPU y las aceleraciones del apartado 4 son los del Gold 5320.
+- Se repiten cpu_tiempos (1 y 16 núcleos), cpu_escalabilidad (SIGMA y FLUIDO, 1 y 16), gpu_matriz (en
+  resultados/tiempos/gpu_matriz/, sin tocar resultados/matriz/gpu/) y gpu_escalabilidad (SIGMA y FLUIDO). Motivo de repetir
+  gpu_matriz: en float32 un solo frame tardó 1,27 s y subía la media a 6,1 ms (mediana 4,8). En la nueva, la media es 4,29 ms
+  y la mediana 4,12 (comparar_tiempos.txt).
+- **Hecho (17/12/2026): CPU en ladon28 y GPU en ladon27**, todos los trabajos COMPLETED y con los .err vacíos. Los dos nodos son
+  iguales: Xeon Gold 6548Y+ (lscpu.txt de cada medida). Salidas en resultados/ladon/salidas/:
+  - GPU, en ladon27: gpu_grandes de nvt (109583) y del bloque 2 (109584), gpu_matriz (109585) y gpu_escalabilidad de SIGMA
+    (109623) y de FLUIDO (109624). gpu_escalabilidad.slurm no escribe el nodo: está en el nombre de su salida y en
+    sacct_gpu_escalabilidad.txt.
+  - CPU, en ladon28, con 1 núcleo y con 16: cpu_tiempos (109586 y 109591), cpu_escalabilidad de SIGMA (109587 y 109592) y de
+    FLUIDO (109588 y 109593), y cpu_grandes de nvt (109589 y 109594) y del bloque 2 (109590 y 109595).
+- **Regla:** CPU y GPU se comparan siempre con estas medidas (resultados/ladon/tiempos/). Las del Gold 5320 no se borran, pero
+  quedan solo como referencia histórica (resultados/ladon/tiempos_gold5320/) y no se usan para ninguna aceleración.
 - Limitación: con el límite de 16 CPU no se puede reservar un nodo entero, y otros trabajos pueden meter ruido. Se usa la
   mediana por frame.
 
-Por qué 16 núcleos solo dan ~1,3 veces más que 1 (qué etapas usan hilos): apartado 4, "Uso de los hilos en la CPU".
+Por qué 16 núcleos apenas mejoran a 1, y con los 1133 frames tardan algo más: apartado 4, "Por qué la matriz tarda algo más con
+16 núcleos que con 1" y "Uso de los hilos en la CPU".
 
 
 ## 7. Columnas de la matriz (30/11/2026)
@@ -868,4 +937,83 @@ con el mismo nombre, que es la configuración de partida antes de replicar (16 �
 **Limitaciones:** las réplicas del bloque 2 salen de los mismos ficheros con los que se entrena, así que no es una prueba
 independiente, y de 2,1 millones hay un solo estado (HEX-p60).
 
-**Resultados:** pendientes de ejecutar en Ladón.
+**Resultados en Ladón** (17/12/2026; CPU en ladon28 y GPU en ladon27, trabajos en el apartado 6). Los ficheros que se citan están
+en resultados/ladon/tiempos/grandes/; «calculado», como en el apartado 4.
+
+Tiempo por frame, mediana de los frames 1 a 10, sin la lectura (comparar_grandes.txt):
+
+| Conjunto y clase | N               | Frames | CPU 1 núcleo | CPU 16 núcleos | GPU float64 | GPU float32 |
+| ---------------- | --------------- | ------ | ------------ | -------------- | ----------- | ----------- |
+| Bloque 2, todas  | 518 144–540 672 | 210    | 15,31 s      | 13,73 s        | 230,0 ms    | 85,8 ms     |
+| Bloque 2, FLUIDO | 518 144         | 30     | 15,26 s      | 13,65 s        | 233,4 ms    | 88,5 ms     |
+| Bloque 2, SQ     | 518 144         | 30     | 14,92 s      | 13,44 s        | 226,3 ms    | 84,4 ms     |
+| Bloque 2, H      | 540 672         | 50     | 16,17 s      | 14,56 s        | 243,0 ms    | 91,0 ms     |
+| Bloque 2, SIGMA  | 524 288         | 60     | 15,34 s      | 13,79 s        | 230,0 ms    | 85,8 ms     |
+| Bloque 2, HEX    | 526 848         | 40     | 14,73 s      | 13,19 s        | 220,6 ms    | 81,5 ms     |
+| nvt (HEX)        | 2 107 392       | 10     | 59,73 s      | 52,92 s        | 886,4 ms    | 324,9 ms    |
+
+Aceleración del total y tiempo por partícula (comparar_grandes.txt):
+
+| Conjunto        | float64 / 1 núcleo | float64 / 16 núcleos | float32 / 1 núcleo | float32 / 16 núcleos | µs por partícula (CPU 1, CPU 16, float64, float32) |
+| --------------- | ------------------ | -------------------- | ------------------ | -------------------- | -------------------------------------------------- |
+| Bloque 2, todas | 66,6               | 59,7                 | 178,5              | 160,0                | 29,2; 26,2; 0,439; 0,164                           |
+| nvt             | 67,4               | 59,7                 | 183,8              | 162,9                | 28,3; 25,1; 0,421; 0,154                           |
+
+Por etapa, mediana por frame en ms (comparar_grandes.txt):
+
+| Etapa            | B2, CPU 1 | B2, CPU 16 | B2, float64 | B2, float32 | nvt, CPU 1 | nvt, CPU 16 | nvt, float64 | nvt, float32 |
+| ---------------- | --------- | ---------- | ----------- | ----------- | ---------- | ----------- | ------------ | ------------ |
+| t_arbol          | 96,1      | 96,2       | —           | —           | 432,5      | 426,6       | —            | —            |
+| t_copia          | —         | —          | 1,38        | 1,12        | —          | —           | 5,57         | 4,80         |
+| t_d1             | 445,0     | 105,3      | 3,33        | 1,15        | 1876,7     | 450,8       | 13,35        | 4,52         |
+| t_vecinos_psi    | 1325,2    | 895,3      | 3,94        | 2,05        | 6413,4     | 4263,3      | 16,16        | 9,40         |
+| t_psi            | 464,8     | 436,1      | 15,85       | 2,43        | 1718,2     | 1775,3      | 60,50        | 9,00         |
+| t_vecinos_parche | 3369,5    | 2660,0     | 7,75        | 3,83        | 13300,9    | 10083,0     | 26,87        | 13,12        |
+| t_imagenes       | 6854,8    | 6883,3     | 152,03      | 53,97       | 25346,1    | 25231,4     | 572,73       | 198,36       |
+| t_momentos       | 2676,8    | 2659,2     | 41,91       | 17,95       | 10459,2    | 10391,6     | 167,96       | 72,09        |
+| t_resumen_hu     | 46,8      | 46,8       | 3,82        | 3,33        | 181,2      | 211,8       | 23,15        | 13,67        |
+| total            | 15312,3   | 13728,1    | 230,01      | 85,80       | 59733,6    | 52922,4     | 886,41       | 324,94       |
+
+- Medido: el tiempo crece en proporción a N. De HEX del bloque 2 a nvt, N se multiplica por 4,00 y el tiempo por 4,05 (1 núcleo),
+  4,01 (16), 4,02 (float64) y 3,99 (float32) (calculado, comparar_grandes.txt).
+- Medido: la aceleración es la del mosaico. Con el mismo N (m = 16), los tiempos de SIGMA difieren como mucho un 1 % de los del
+  mosaico, y los de FLUIDO son entre un 5 y un 7 % mayores (calculado, comparar_grandes.txt y
+  ../escalabilidad/escalabilidad_<clase>.txt).
+- Medido: con estos N, 16 núcleos sí ganan a 1, pero solo 1,12 veces en el bloque 2 y 1,13 en nvt (calculado, comparar_grandes.txt).
+  t_imagenes y t_momentos, que no usan hilos, son más de la mitad del tiempo (apartado 4).
+- Medido: en GPU manda t_imagenes: el 66 % del total en float64 y el 63 % en float32 en el bloque 2 (calculado,
+  comparar_grandes.txt).
+- Medido: pool de la GPU, 5652 MB (float64) y 3365 MB (float32) en el bloque 2, y 7939 y 5331 MB en nvt
+  (<conjunto>/gpu/gpu_matriz_parametros_<tipo>.json).
+- No medido: por qué FLUIDO tarda más que su mosaico. El bloque 2 tiene tres presiones y frames distintos, y el mosaico repite un
+  solo frame.
+
+Características de GPU frente a las de CPU (bloque2_grande/analisis/comparar_cpu_gpu.txt, 231 frames, y
+nvt/analisis/comparar_cpu_gpu.txt, 11; con el frame 0 y las tolerancias del apartado 4):
+
+| Conjunto | Tipo    | Fuera de tolerancia | Máx. en psi | Máx. en Hu          |
+| -------- | ------- | ------------------- | ----------- | ------------------- |
+| Bloque 2 | float64 | 0 de 26             | 4,4e-16     | 1,2e-10 (hu7_std)   |
+| Bloque 2 | float32 | 0 de 26             | 1,1e-6      | 2,1e-3 (hu7_media)  |
+| nvt      | float64 | 0 de 26             | 2,2e-16     | 2,0e-11 (hu5_std)   |
+| nvt      | float32 | 0 de 26             | 1,5e-7      | 1,2e-3 (hu7_media)  |
+
+- Medido: en float32 no se sale ningún valor, y con los 1133 frames de N ~ 2000 se salían hu5, hu6 y hu7_media en 119, 81 y 107
+  frames (../../matriz/analisis/comparar_cpu_gpu.txt).
+- No medido: se atribuye a que el cambio de signo de una partícula (apartado 3) pesa 1/N en la media. No se han contado los
+  cambios de signo.
+- Las matrices de CPU con 1 y con 16 núcleos son idénticas byte a byte en los dos conjuntos (<conjunto>/cpu_hilos_1/matriz.csv y
+  cpu_hilos_16/matriz.csv).
+
+¿Dependen de N las características? (bloque 2; comparar_grandes.txt)
+- Medido, frame 0 (solo cambia N): hasta 1,0e-6 en psi y 1,8e-2 en Hu. Es lo que se esperaba por las coordenadas en float32.
+- Medido, frames 1 a 10: la diferencia mediana con el origen no pasa de la fluctuación mediana del origen, salvo en psi_global
+  de FLUIDO (1,16e-2 frente a 8,58e-3) y, por muy poco, en Hu de H (1,85e-2 frente a 1,79e-2). El máximo sí la supera en varios
+  grupos: por ejemplo, 0,64 frente a 0,38 en Hu de H.
+- Medido, psi_global en FLUIDO: su media en los frames 1 a 10 es entre 0,03 y 0,08 veces la del origen. Con 256 veces más
+  partículas, 1/√N da 0,06 (calculado, bloque2_grande/cpu_hilos_1/matriz.csv y ../../matriz/cpu/matriz.csv).
+- Medido, los que se transforman: en psi (media y desviación) la diferencia mediana es 3,3e-2 en H-p20 (2 frames válidos) y
+  6,2e-3 en SIGMA-p20 (8), frente a fluctuaciones de 1,7e-3 y 1,5e-3. Cambian ya antes de perder la etiqueta (frames válidos,
+  en comparar_grandes_caracteristicas.csv).
+- No medido: qué parte de los máximos de los frames 1 a 10 viene de N y cuál de que la simulación ha seguido. Solo el frame 0
+  separa las dos cosas.

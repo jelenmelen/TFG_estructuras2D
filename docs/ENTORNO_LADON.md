@@ -20,7 +20,7 @@ del clúster. Configurado y probado el 1 de diciembre de 2026.
   (sin `--gres`; comprobado el 17/12/2026 con el trabajo 109577). Se excluyen los demás nodos de la partición, que tienen
   otras GPU: `#SBATCH --exclude=ladon25,ladon301,ladon[30502-30503]`. No se usa `--nodelist`, porque
   pediría todos los nodos de la lista para el mismo trabajo. Los slurm de CPU comprueban con `lscpu` que el modelo es el
-  6548Y+ y, si no, paran con error.
+  6548Y+ y, si no, paran con error. En las medidas del 17/12/2026, la CPU es siempre la de ladon28 y la GPU, la de ladon27.
 - **Mantenimiento:** el del 14 de diciembre de 2026 ya pasó. Con él cambió el driver de la GPU (apartado 4).
 
 ## 2. Instalación (una sola vez)
@@ -156,14 +156,17 @@ Medidas de tiempo en los nodos de la Blackwell (Xeon Gold 6548Y+) y sistemas gra
 partículas, y `nvt`, 2,1 millones). Los trabajos van encadenados, para que no compitan entre ellos en el mismo nodo:
 
 ```bash
-# 0. Una sola vez: las medidas de los Gold 5320 pasan a otra carpeta; las de escalabilidad de GPU se siguen usando
+# 0. Una sola vez: las medidas de los Gold 5320 pasan a otra carpeta
 test ! -e resultados/tiempos_gold5320 && mv resultados/tiempos resultados/tiempos_gold5320
 mkdir -p resultados/tiempos/escalabilidad
-cp -p resultados/tiempos_gold5320/escalabilidad/gpu_* resultados/tiempos/escalabilidad/
 # 1. GPU: primero los 2,1 millones, que es lo que más memoria necesita
 J=$(sbatch --parsable --export=ALL,CONJUNTO=nvt slurm/gpu_grandes.slurm)
 J=$(sbatch --parsable --dependency=afterany:$J slurm/gpu_grandes.slurm)
 J=$(sbatch --parsable --dependency=afterany:$J --export=ALL,SALIDA=resultados/tiempos/gpu_matriz slurm/gpu_matriz.slurm)
+for C in SIGMA FLUIDO; do   # en ladon27, como los anteriores; %N pone el nodo en el nombre de la salida
+    J=$(sbatch --parsable --dependency=afterany:$J --nodelist=ladon27 --export=ALL,CLASE=$C \
+        -o slurm/salidas/gpu_escalabilidad_%j_%N.out -e slurm/salidas/gpu_escalabilidad_%j_%N.err slurm/gpu_escalabilidad.slurm)
+done
 # 2. CPU con 1 núcleo y con 16: matriz, escalabilidad de SIGMA y FLUIDO, nvt y bloque 2
 for N in 1 16; do
     J=$(sbatch --parsable --dependency=afterany:$J --cpus-per-task=$N slurm/cpu_tiempos.slurm)
@@ -184,8 +187,10 @@ for C in bloque2_grande nvt; do
 done
 ```
 
-Tiempo estimado sin la cola, con los tiempos del Gold 5320: unas 4 horas en total (el bloque 2 en CPU, ~80 minutos con 1
-núcleo y ~60 con 16; los de GPU, menos de 10 minutos cada uno).
+Se lanzaron el 17/12/2026 (apartado 4). `gpu_escalabilidad.slurm` se lanzó al final, y no en este orden. Lo que más tarda es el
+bloque 2 en CPU: 3544 s de cálculo con 1 núcleo y 3184 s con 16, sin la lectura
+(`resultados/ladon/tiempos/grandes/bloque2_grande/cpu_hilos_1/matriz_resumen.txt` y `cpu_hilos_16/matriz_resumen.txt`). Los de
+`gpu_escalabilidad` duraron 17 y 16 s (`resultados/ladon/salidas/sacct_gpu_escalabilidad.txt`).
 
 Figuras de la predicción de los bloques 1 y 3 con el redondeo corregido (17/12/2026). Solo se repite `predecir.py` con las
 matrices que ya hay en `resultados/matriz/nuevo/<bloque>/cpu/`; no se usa `cpu_prediccion.slurm`, porque las recalcularía
@@ -227,7 +232,13 @@ scancel N                                  # cancelar el trabajo N
 | Tests de GPU (15/12/2026), con la corrección (108858)                | `gpu_v4_short` (ladon28), RTX PRO 4500 Blackwell | **74 de 74**                            |
 | Trabajos de GPU (15/12/2026): `gpu_matriz` (108859), `comparar_cpu_gpu` (108860) y `gpu_escalabilidad` de SIGMA (108861) y de FLUIDO (108872) | `gpu_v4_short` (Xeon Gold 6548Y+): 108859 en ladon28, 108861 en ladon27 y 108872 en ladon29; 108860 en `ladon_v4_short` (ladon17) | **COMPLETED** (resultados en DECISIONES.md, apartado 4) |
 | Trabajos de CPU (15/12/2026, tarde), con el nodo fijado: `cpu_tiempos` con 1 núcleo (108879), `cpu_escalabilidad` de SIGMA con 1 (108880) y de FLUIDO con 1 y 16 (108881 y 108882) | `ladon_v4_short`, Gold 5320: 108880 en ladon19, los demás en ladon17 | **COMPLETED**; después, `comparar_tiempos.py` y `comparar_escalabilidad.py` (SIGMA y `--clase FLUIDO`) en el nodo de entrada |
+| Trabajos de GPU (17/12/2026): `gpu_grandes` de `nvt` (109583) y del bloque 2 (109584), `gpu_matriz` (109585) y `gpu_escalabilidad` de SIGMA (109623) y de FLUIDO (109624) | `gpu_v4_short`, RTX PRO 4500 Blackwell, todos en ladon27 (Xeon Gold 6548Y+) | **COMPLETED** (resultados en DECISIONES.md, apartados 4 y 11) |
+| Trabajos de CPU (17/12/2026), con 1 y 16 núcleos: `cpu_tiempos` (109586 y 109591), `cpu_escalabilidad` de SIGMA (109587 y 109592) y de FLUIDO (109588 y 109593), y `cpu_grandes` de `nvt` (109589 y 109594) y del bloque 2 (109590 y 109595) | `gpu_v4_short` sin GPU, todos en ladon28 (Xeon Gold 6548Y+) | **COMPLETED**; las matrices con 1 y 16 núcleos son idénticas a la de referencia (`resultados/ladon/tiempos/cpu_hilos_<N>/comprobar_matriz.txt`) |
 | `pytest` sin GPU (15/12/2026)                                        | Portátil (los de GPU se saltan)              | **206 pruebas pasan**                       |
+
+Los tiempos de los trabajos de CPU del 14 y el 15/12/2026 (Gold 5320 y Silver 4210R) quedan solo como referencia histórica: CPU y
+GPU se comparan con los del 17/12/2026, medidos en nodos iguales (DECISIONES.md, apartado 6). El nodo de cada medida está en su
+`lscpu.txt` y en `resultados/ladon/salidas/`.
 
 En las filas del 01/12/2026 se había puesto el Xeon Gold 5320 tomándolo del manual, no de lscpu. Como
 `ladon_v4_short` tiene dos modelos (apartado 1), no se sabe en cuál corrieron.

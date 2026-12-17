@@ -215,6 +215,30 @@ TFG_estructuras2D/
 └── requirements-ladon.txt             versiones exactas del entorno de Ladón (pip freeze)
 ```
 
+## Tiempos
+
+Medidos en Ladón el 17/12/2026, siempre con el mismo hardware: CPU en ladon28 (Xeon Gold 6548Y+) y GPU en ladon27 (RTX PRO 4500
+Blackwell, en un nodo con la misma CPU). La matriz es el total de los 1133 frames; lo demás, la mediana por frame. Sin la lectura
+de los ficheros.
+
+| Medida                                 | CPU 1 núcleo | CPU 16 núcleos | GPU float64 | GPU float32 | Fichero                                |
+| -------------------------------------- | ------------ | -------------- | ----------- | ----------- | -------------------------------------- |
+| Matriz, 1133 frames de ~2000 partículas | 63,65 s     | 66,28 s        | 5,32 s      | 4,86 s      | `comparar_tiempos.txt`                 |
+| Mosaico de SIGMA, 2 097 152 partículas | 61,56 s      | 54,12 s        | 922 ms      | 342 ms      | `escalabilidad/escalabilidad_SIGMA.txt`  |
+| Mosaico de FLUIDO, 2 072 576 partículas | 57,75 s     | 51,60 s        | 896 ms      | 338 ms      | `escalabilidad/escalabilidad_FLUIDO.txt` |
+| Bloque 2, ~520 000 partículas          | 15,31 s      | 13,73 s        | 230 ms      | 85,8 ms     | `grandes/comparar_grandes.txt`         |
+| nvt, 2 107 392 partículas              | 59,73 s      | 52,92 s        | 886 ms      | 325 ms      | `grandes/comparar_grandes.txt`         |
+
+- Los ficheros están en `resultados/ladon/tiempos/`.
+- Frente a 16 núcleos, la GPU es 12,5 (float64) y 13,6 (float32) veces más rápida en la matriz, y 59,7 y 162,9 con los 2,1
+  millones de partículas de nvt (`comparar_tiempos.txt` y `grandes/comparar_grandes.txt`).
+- Con ~2000 partículas, 16 núcleos tardan algo más que 1: repartir consultas tan cortas entre hilos cuesta más de lo que ahorra.
+- Las características de CPU y GPU coinciden dentro de la tolerancia en los sistemas grandes, en float64 y en float32
+  (`grandes/bloque2_grande/analisis/comparar_cpu_gpu.txt` y `grandes/nvt/analisis/comparar_cpu_gpu.txt`).
+- Las medidas anteriores, con la CPU en un Gold 5320, son solo una referencia histórica.
+
+Por etapas y con las explicaciones, en [docs/DECISIONES.md](docs/DECISIONES.md), apartados 4, 6 y 11.
+
 ## Estado
 
 - [x] Lectura de los datos y condiciones periódicas
@@ -227,8 +251,8 @@ TFG_estructuras2D/
 - [x] Versión en GPU (programada)
 - [x] Validación en Ladón: CPU frente a GPU, tiempos y escalabilidad de SIGMA (15/12/2026)
 - [x] Escalabilidad de FLUIDO en GPU
-- [x] Medidas de CPU con 1 núcleo en el Gold 5320 y escalabilidad de FLUIDO en CPU (15/12/2026)
+- [x] Medidas de CPU con 1 núcleo en el Gold 5320 y escalabilidad de FLUIDO en CPU (15/12/2026; histórico)
 - [x] Predicción de HSSS_2D_nuevo (programada)
 - [x] Predicción de los bloques 1 y 3 en Ladón (17/12/2026)
 - [x] Tiempos con sistemas grandes reales (programados)
-- [ ] Medidas de CPU en los nodos de la Blackwell (Gold 6548Y+) y sistemas grandes en Ladón
+- [x] Medidas de CPU y de GPU en nodos idénticos (Gold 6548Y+) y sistemas grandes en Ladón (17/12/2026)
