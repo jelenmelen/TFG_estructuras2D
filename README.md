@@ -78,6 +78,7 @@ traído, se les da la ruta (`--matriz-cpu` y `--carpeta-gpu`, `--cpu-1`, `--cpu-
 python scripts/matriz/comparar_cpu_gpu.py         # matriz de CPU frente a las de GPU (--sin-clasificacion: segundos)
 python scripts/tiempos/comparar_tiempos.py        # tiempos por etapa: CPU con 1 y 16 núcleos frente a GPU
 python scripts/tiempos/comparar_escalabilidad.py  # tiempo frente a N (log–log) y comprobación frente a m = 1
+python scripts/tiempos/comparar_grandes.py        # sistemas reales de 520 000 y 2,1 millones de partículas: tiempos y características
 ```
 
 En Ladón, la matriz y la clasificación se lanzan desde la raíz del proyecto con `sbatch slurm/cpu_matriz.slurm`.
@@ -104,6 +105,7 @@ TFG_estructuras2D/
 │   ├── comparacion.py                 matriz de CPU frente a las de GPU
 │   ├── tiempos.py                     tiempos por etapa y aceleraciones de CPU frente a GPU
 │   ├── escalabilidad.py               mosaico m x m de un frame para medir la escalabilidad
+│   ├── grandes.py                     sistemas grandes reales: tiempos por clase y características frente al origen
 │   ├── distribucion_radial.py         g(r) y comprobación del radio de corte
 │   ├── transformadores.py             transformadores de scikit-learn (psi y Hu)
 │   ├── clasificacion.py               clasificadores, validación por series y métricas
@@ -123,6 +125,7 @@ TFG_estructuras2D/
 │   ├── test_comparacion.py            comparación de matrices
 │   ├── test_tiempos.py                tiempos por etapa y aceleraciones
 │   ├── test_escalabilidad.py          mosaico y medidas de escalabilidad
+│   ├── test_grandes.py                sistemas grandes: frame 0, tiempos, características y --lote
 │   ├── test_distribucion_radial.py    g(r) y comparación de criterios
 │   ├── test_transformadores.py        transformadores
 │   ├── test_clasificacion.py          validación por series y métricas
@@ -161,7 +164,8 @@ TFG_estructuras2D/
 │   │   ├── comparar_tiempos.py        tiempos por etapa: CPU con 1 y 16 núcleos frente a GPU
 │   │   ├── escalabilidad.py           escalabilidad por mosaico en CPU
 │   │   ├── gpu_escalabilidad.py       escalabilidad por mosaico en GPU
-│   │   └── comparar_escalabilidad.py  tiempo frente a N (log–log) y comprobación frente a m = 1
+│   │   ├── comparar_escalabilidad.py  tiempo frente a N (log–log) y comprobación frente a m = 1
+│   │   └── comparar_grandes.py        sistemas grandes reales: tiempos y, en el bloque 2, características frente al origen
 │   └── entorno/
 │       └── comprobar_entorno_gpu.py   comprueba el entorno de GPU (CuPy, matmul y RawKernel)
 ├── slurm/
@@ -175,6 +179,8 @@ TFG_estructuras2D/
 │   ├── cpu_tiempos.slurm              tiempos de la matriz en CPU (1 o 16 núcleos)
 │   ├── cpu_escalabilidad.slurm        escalabilidad por mosaico en CPU (1 o 16 núcleos)
 │   ├── gpu_escalabilidad.slurm        escalabilidad por mosaico en GPU, float64 y float32
+│   ├── cpu_grandes.slurm              sistemas grandes reales en CPU (1 o 16 núcleos)
+│   ├── gpu_grandes.slurm              sistemas grandes reales en GPU, float64 y float32
 │   └── salidas/                       salidas de los trabajos (no se suben al repositorio)
 ├── docs/
 │   ├── DECISIONES.md                  decisiones de diseño y su justificación
@@ -198,7 +204,10 @@ TFG_estructuras2D/
 │   ├── tiempos/                       psi en un frame y comparación de tiempos CPU frente a GPU
 │   │   ├── cpu_hilos_1/               matriz con 1 núcleo (cpu_tiempos.slurm)
 │   │   ├── cpu_hilos_16/              matriz con 16 núcleos
-│   │   └── escalabilidad/             tablas y figuras de la escalabilidad por mosaico
+│   │   ├── gpu_matriz/                matriz en GPU repetida para los tiempos
+│   │   ├── escalabilidad/             tablas y figuras de la escalabilidad por mosaico
+│   │   └── grandes/                   sistemas grandes reales (bloque2_grande/ y nvt/)
+│   ├── tiempos_gold5320/              histórico: medidas de CPU en los Gold 5320 (15/12/2026)
 │   └── ladon/                         resultados traídos de Ladón (misma estructura, y salidas/ de Slurm)
 ├── pyproject.toml                     configuración del paquete y de pytest
 ├── requirements.txt                   dependencias de la versión en CPU
@@ -220,4 +229,6 @@ TFG_estructuras2D/
 - [x] Escalabilidad de FLUIDO en GPU
 - [x] Medidas de CPU con 1 núcleo en el Gold 5320 y escalabilidad de FLUIDO en CPU (15/12/2026)
 - [x] Predicción de HSSS_2D_nuevo (programada)
-- [ ] Predicción de los bloques 1 y 3 en Ladón
+- [x] Predicción de los bloques 1 y 3 en Ladón (17/12/2026)
+- [x] Tiempos con sistemas grandes reales (programados)
+- [ ] Medidas de CPU en los nodos de la Blackwell (Gold 6548Y+) y sistemas grandes en Ladón

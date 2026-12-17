@@ -13,6 +13,7 @@ Módulos (los gpu_* son solo de GPU; periodicidad, parametros_orden y momentos_h
   comparacion         -> matriz de CPU frente a las de GPU
   tiempos             -> tiempos por etapa y aceleraciones de CPU frente a GPU
   escalabilidad       -> mosaico m x m de un frame para medir la escalabilidad
+  grandes             -> sistemas grandes reales: tiempos por clase y características frente al origen
   distribucion_radial -> g(r) y comprobación del radio de corte
   transformadores     -> transformadores de scikit-learn (psi y Hu)
   clasificacion       -> clasificadores, validación por series y métricas

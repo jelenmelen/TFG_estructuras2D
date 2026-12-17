@@ -515,6 +515,19 @@ ladon_v4_short no es homogénea:
     96,7 s en el Gold 5320.
   cpu_matriz.slurm no se fija: su matriz es la referencia de la comparación y no entra en los tiempos.
 
+**Cambio (17/12/2026): las medidas de CPU pasan a los nodos de la Blackwell.** Lo pide el cotutor: cada comparación, con la
+misma CPU y la misma GPU, sin mezclar equipos.
+- Nodos ladon27, 28 y 29 de gpu_v4_short: Xeon Gold 6548Y+ (64 CPU) y RTX PRO 4500 Blackwell. cpu_tiempos.slurm,
+  cpu_escalabilidad.slurm y cpu_grandes.slurm van ahí sin pedir GPU, con --exclude=ladon25,ladon301,ladon[30502-30503] (los
+  nodos de la partición con otras GPU). Guardan el nodo en lscpu.txt y paran si el modelo no es el 6548Y+.
+- Se repiten cpu_tiempos (1 y 16 núcleos), cpu_escalabilidad (SIGMA y FLUIDO, 1 y 16) y gpu_matriz (en
+  resultados/tiempos/gpu_matriz/, sin tocar resultados/matriz/gpu/). Motivo de repetir gpu_matriz: en float32 un solo
+  frame tardó 1,27 s y sube la media a 6,1 ms (mediana 4,8). La escalabilidad de GPU no se repite: ya es de esos nodos.
+- Las medidas del Gold 5320 no se borran: quedan como histórico en resultados/tiempos_gold5320/. Hasta tener las nuevas,
+  los tiempos de CPU y las aceleraciones del apartado 4 son los del Gold 5320.
+- Limitación: con el límite de 16 CPU no se puede reservar un nodo entero, y otros trabajos pueden meter ruido. Se usa la
+  mediana por frame.
+
 Por qué 16 núcleos solo dan ~1,3 veces más que 1 (qué etapas usan hilos): apartado 4, "Uso de los hilos en la CPU".
 
 
@@ -710,8 +723,8 @@ scripts/clasificacion/predecir.py, slurm/cpu_prediccion.slurm y slurm/gpu_predic
 - Bloque 1 (bloque1_prueba; 128 ficheros, 15 series a presiones que no están en HSSS_2D): acierto, matriz de
   confusión y clase predicha frente a T.
 - Bloque 3 (bloque3_fusion; 67 ficheros, SQ-p8, H-p10, SIGMA-p12 y HEX-p60): clase predicha y probabilidad frente a T.
-- Pendientes, si da tiempo: el bloque 2 (unas 520 000 partículas) y los complementos (hasta 2,1 millones), para la
-  dependencia con N y los tiempos de CPU frente a GPU.
+- El bloque 2 (unas 520 000 partículas) y la validación nvt (2,1 millones) se usan para los tiempos y la dependencia con N,
+  no para predecir (apartado 11).
 - Cada bloque se procesa por separado y nunca junto con HSSS_2D: hay series y ficheros que se llaman igual.
 
 **Entrenamiento:**
@@ -816,3 +829,43 @@ Matriz de GPU frente a la de CPU (mismas tolerancias que en el apartado 4, sin c
     medias de psi de 2e-5 a 2e-4 (medianas, según k), y 4e-4 como mucho.
   - hu5, hu6 y hu7_media se salen en 122, 86 y 118 frames (bloque 1) y en 39, 25 y 42 (bloque 3), por los cambios de
     signo, como en HSSS_2D (apartado 4).
+
+## 11. Sistemas grandes reales: bloque 2 y validación nvt (17/12/2026)
+
+Código: grandes.py, scripts/tiempos/comparar_grandes.py, slurm/cpu_grandes.slurm y slurm/gpu_grandes.slurm.
+
+**Qué se mide.** Tiempo por frame en CPU (1 y 16 núcleos) y en GPU (float64 y float32), aceleración y escalado con N, con
+sistemas reales en lugar del mosaico:
+- Bloque 2 (HSSS_2D_nuevo/bloque2_grande): 21 ficheros, uno por serie, de 518 144 a 540 672 partículas.
+- Validación nvt (complementos/validacion_protocolo/nvt): HEX-p60 con 2 107 392 partículas.
+- La predicción del bloque 2 queda fuera: el foco son los tiempos.
+
+**Cómo.** El método del apartado 4: etapas por separado, mediana por frame, sin contar la lectura y con Hu por lotes de
+65 536 partículas en CPU y en GPU (generar_matriz.py --lote; por defecto, sin lotes, como hasta ahora). Todo en los nodos
+de la Blackwell (apartado 6).
+- El frame 0 es la réplica exacta de la configuración de partida. Se calcula, pero no entra en los tiempos: hace de
+  calentamiento de cada fichero. Quedan los frames 1 a 10: 210 en el bloque 2 y 10 en nvt.
+- No hay repeticiones de un mismo frame: la mediana es sobre frames distintos.
+
+**¿Dependen de N las características?** Solo se mira en el bloque 2, comparando con el último frame del fichero de HSSS_2D
+con el mismo nombre, que es la configuración de partida antes de replicar (16 × 16, o 14 × 14 en HEX):
+- Origen del bloque 2: en los 21 ficheros la densidad (inventario.csv del conjunto, 5 decimales) coincide con la del último
+  frame del fichero de HSSS_2D y con la de ningún otro. Las posiciones no se han comparado una a una; si el origen no
+  fuera ese, se vería en las diferencias del frame 0.
+- nvt no se compara. Según el LEEME son 28 × 28 réplicas de conf_inicial.lammps, y su densidad (1,56453) no es la de ningún
+  frame de HEX-p60-T0.1 de HSSS_2D (la del último es 1,56413). No parte de esa configuración, así que la comparación no
+  separaría el efecto de N del cambio de configuración. Sus tiempos sí se usan.
+- Frame 0: solo cambia N, así que la diferencia es numérica. No se espera la de float64: los .nc guardan las coordenadas
+  en float32, y con una caja mayor pierden precisión. En local, con réplicas de 6 × 6 y 12 × 12 guardadas en float32, la
+  diferencia llega a 5e-7 en psi y a 1,4e-2 en Hu (los cambios de signo de φ5–φ7, apartado 3).
+- Frames 1 a 10: el sistema ya ha evolucionado. Se compara su media con el origen y, como referencia, se da la fluctuación
+  entre los frames 1 a 10 del origen.
+- psi_global va aparte: es el módulo de la media de psi, y en un sistema desordenado baja como 1/√N. En FLUIDO sí depende
+  de N, y no es un error.
+- H-p20 y SIGMA-p20 se transforman durante la simulación (LEEME del conjunto). Se dan aparte y solo con los frames que
+  conservan la clase de partida (etiquetas_bloque2_por_frame.csv). En los tiempos entran todos los frames.
+
+**Limitaciones:** las réplicas del bloque 2 salen de los mismos ficheros con los que se entrena, así que no es una prueba
+independiente, y de 2,1 millones hay un solo estado (HEX-p60).
+
+**Resultados:** pendientes de ejecutar en Ladón.

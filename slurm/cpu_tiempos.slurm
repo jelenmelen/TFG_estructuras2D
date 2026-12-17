@@ -1,9 +1,8 @@
 #!/bin/bash
 #SBATCH --job-name=cpu_tiempos
-#SBATCH --partition=ladon_v4_short
-# solo los Gold 5320 (ladon17-20, 52 CPU), para medir 1 y 16 núcleos en la misma CPU. No hay --constraint
-# (los nodos no tienen features) y --nodelist pediría todos los nodos de la lista para el trabajo
-#SBATCH --exclude=ladon[01-04],ladon[09-12]
+#SBATCH --partition=gpu_v4_short
+# en los nodos de la Blackwell (ladon27-29, Xeon Gold 6548Y+), sin pedir GPU: la misma CPU que las medidas de GPU
+#SBATCH --exclude=ladon25,ladon301,ladon[30502-30503]
 #SBATCH --cpus-per-task=16
 #SBATCH --mem=8G
 #SBATCH --time=01:00:00
@@ -27,7 +26,12 @@ cd ~/TFG_estructuras2D
 N=$SLURM_CPUS_PER_TASK
 SALIDA=resultados/tiempos/cpu_hilos_$N
 mkdir -p $SALIDA
-lscpu | tee $SALIDA/lscpu.txt
+# el nodo y su CPU. Solo vale el Gold 6548Y+: si Slurm da otro nodo, el trabajo se para
+{ echo "Nodo: $SLURMD_NODENAME"; lscpu; } | tee $SALIDA/lscpu.txt
+if ! grep -q "6548Y+" $SALIDA/lscpu.txt; then
+    echo "Error: la CPU de este nodo no es un Xeon Gold 6548Y+" >&2
+    exit 1
+fi
 
 # los mismos núcleos para BLAS y para cKDTree (nunca -1)
 export OMP_NUM_THREADS=$N

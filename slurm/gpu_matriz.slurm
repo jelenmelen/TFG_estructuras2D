@@ -8,6 +8,9 @@
 #SBATCH --output=slurm/salidas/gpu_matriz_%j.out
 #SBATCH --error=slurm/salidas/gpu_matriz_%j.err
 
+# matriz en GPU, float64 y float32. Para repetir solo los tiempos sin tocar resultados/matriz/gpu/:
+#   sbatch --export=ALL,SALIDA=resultados/tiempos/gpu_matriz slurm/gpu_matriz.slurm
+
 source /usr/local/etc/modules.sh
 module purge
 module load CUDA/12.9.1
@@ -18,15 +21,17 @@ set -e
 
 cd ~/TFG_estructuras2D
 
+SALIDA=${SALIDA:-resultados/matriz/gpu}
+
 # la CPU apenas trabaja (lectura y resúmenes), pero se fijan los hilos asignados, como en cpu_matriz.slurm,
 # para que queden anotados en el JSON de parámetros
 export OMP_NUM_THREADS=$SLURM_CPUS_PER_TASK
 export OPENBLAS_NUM_THREADS=$SLURM_CPUS_PER_TASK
 
 nvidia-smi
-# modelo de CPU del nodo de GPU, para compararlo con el de ladon_v4_short (cpu_tiempos.slurm)
-mkdir -p resultados/matriz/gpu
-lscpu | tee resultados/matriz/gpu/gpu_lscpu.txt
+# nodo y modelo de su CPU, para comprobar que es el de las medidas de CPU (cpu_tiempos.slurm)
+mkdir -p $SALIDA
+{ echo "Nodo: $SLURMD_NODENAME"; lscpu; } | tee $SALIDA/gpu_lscpu.txt
 # las dos precisiones, para compararlas después con la matriz de CPU
-python scripts/matriz/gpu_generar_matriz.py --tipo float64
-python scripts/matriz/gpu_generar_matriz.py --tipo float32
+python scripts/matriz/gpu_generar_matriz.py --tipo float64 --salida $SALIDA
+python scripts/matriz/gpu_generar_matriz.py --tipo float32 --salida $SALIDA

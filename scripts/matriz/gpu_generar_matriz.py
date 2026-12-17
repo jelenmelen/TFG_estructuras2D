@@ -7,11 +7,12 @@ USO (desde la carpeta raíz, en un nodo de GPU):
     --datos: otra carpeta de ficheros .nc (un bloque de HSSS_2D_nuevo, con su --salida). Las series mal etiquetadas
         (lectura.SERIES_CORREGIDAS) solo se corrigen si la carpeta es datos/HSSS_2D
 En el clúster: sbatch slurm/gpu_matriz.slurm (las dos precisiones) y, con los datos nuevos, slurm/gpu_prediccion.slurm
+    y slurm/gpu_grandes.slurm
 
 Se guarda en resultados/matriz/gpu/ (o en --salida), con el mismo formato que la CPU y el tipo en el nombre:
     gpu_matriz_<tipo>.csv              información y 26 características de cada frame
     gpu_matriz_tiempos_<tipo>.csv      tiempo de cada etapa, por frame
-    gpu_matriz_parametros_<tipo>.json  parámetros del cálculo y entorno
+    gpu_matriz_parametros_<tipo>.json  parámetros del cálculo, entorno y memoria reservada en la GPU
     gpu_matriz_resumen_<tipo>.txt      lo que se imprime
 """
 
@@ -56,6 +57,7 @@ def main():
     extra = gm.parametros_gpu(tipo, opciones.lote)
     extra["carpeta_datos"] = os.path.relpath(opciones.datos, RAIZ)
     extra["corregir_series"] = corregir
+    extra.update(gm.memoria_gpu())
     mt.guardar_parametros(salida / f"gpu_matriz_parametros_{sufijo}.json", len(filas), t_lectura, extra)
 
     texto = f"GPU, {sufijo}, lote de Hu = {opciones.lote}\n" + mt.texto_resumen(filas, tiempos, t_lectura)

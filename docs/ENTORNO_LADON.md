@@ -13,11 +13,14 @@ del clúster. Configurado y probado el 1 de diciembre de 2026.
 - **GPU de las medidas:** siempre la **RTX PRO 4500 Blackwell** (32 GB), la que tiene más unidades, para que los
   tiempos sean comparables: `#SBATCH --gres=gpu:nvidia_rtx_pro_4500_blackwell:1`.
 - **CPU de los nodos v4:** `ladon_v4_short` tiene nodos con Intel Xeon Gold 5320 (2,20 GHz) y con Intel Xeon Silver
-  4210R (2,40 GHz); los de `gpu_v4_short`, Intel Xeon Gold 6548Y+. `cpu_tiempos.slurm` y `cpu_escalabilidad.slurm`
-  fijan el Gold 5320, para que las medidas de 1 y de 16 núcleos sean en el mismo modelo (DECISIONES.md, apartado 6).
-  Nodos de `ladon_v4_short`: ladon01-04 (40 CPU), ladon09-12 (20 CPU, Silver 4210R) y ladon17-20 (52 CPU, Gold 5320).
-  Como no tienen features (`--constraint`), se usa `#SBATCH --exclude=ladon[01-04],ladon[09-12]`; `--nodelist` pediría
-  todos los nodos de la lista para el mismo trabajo.
+  4210R (2,40 GHz); los de `gpu_v4_short`, Intel Xeon Gold 6548Y+. Nodos de `ladon_v4_short`:
+  ladon01-04 (40 CPU), ladon09-12 (20 CPU, Silver 4210R) y ladon17-20 (52 CPU, Gold 5320).
+- **Nodos de las medidas de tiempo, en CPU y en GPU:** ladon27, 28 y 29 (`gpu_v4_short`), con 64 CPU (Xeon Gold 6548Y+)
+  y 7 u 8 Blackwell cada uno (DECISIONES.md, apartado 6). Los trabajos solo de CPU entran en esa partición sin pedir GPU
+  (sin `--gres`; comprobado el 17/12/2026 con el trabajo 109577). Se excluyen los demás nodos de la partición, que tienen
+  otras GPU: `#SBATCH --exclude=ladon25,ladon301,ladon[30502-30503]`. No se usa `--nodelist`, porque
+  pediría todos los nodos de la lista para el mismo trabajo. Los slurm de CPU comprueban con `lscpu` que el modelo es el
+  6548Y+ y, si no, paran con error.
 - **Mantenimiento:** el del 14 de diciembre de 2026 ya pasó. Con él cambió el driver de la GPU (apartado 4).
 
 ## 2. Instalación (una sola vez)
@@ -81,9 +84,11 @@ Se lanzan desde la raíz del proyecto (`~/TFG_estructuras2D`). La salida de cada
 | `tests_gpu.slurm`             | Tests de GPU: NumPy/CPU frente a CuPy, float64 y float32                   | `gpu_v4_short`   |
 | `gpu_matriz.slurm`            | Matriz en GPU, float64 y float32                                           | `gpu_v4_short`   |
 | `comparar_cpu_gpu.slurm`      | Matriz de CPU frente a las de GPU y clasificación (no usa la GPU)          | `ladon_v4_short` |
-| `cpu_tiempos.slurm`           | Tiempos de la matriz en CPU con 1 o 16 núcleos y comprobación de la matriz | `ladon_v4_short` |
-| `cpu_escalabilidad.slurm`     | Escalabilidad por mosaico en CPU con 1 o 16 núcleos                        | `ladon_v4_short` |
+| `cpu_tiempos.slurm`           | Tiempos de la matriz en CPU con 1 o 16 núcleos y comprobación de la matriz | `gpu_v4_short`, sin GPU |
+| `cpu_escalabilidad.slurm`     | Escalabilidad por mosaico en CPU con 1 o 16 núcleos                        | `gpu_v4_short`, sin GPU |
 | `gpu_escalabilidad.slurm`     | Escalabilidad por mosaico en GPU, float64 y float32                        | `gpu_v4_short`   |
+| `cpu_grandes.slurm`           | Sistemas grandes reales en CPU con 1 o 16 núcleos                          | `gpu_v4_short`, sin GPU |
+| `gpu_grandes.slurm`           | Sistemas grandes reales en GPU, float64 y float32                          | `gpu_v4_short`   |
 | `cpu_prediccion.slurm`        | Matriz de un bloque de `HSSS_2D_nuevo` en CPU y predicción                 | `ladon_v4_short` |
 | `gpu_prediccion.slurm`        | La misma matriz en GPU, float64 y float32, y comparación con la de CPU     | `gpu_v4_short`   |
 
@@ -147,6 +152,60 @@ sbatch --dependency=afterok:$P --export=ALL,BLOQUE=bloque3_fusion slurm/gpu_pred
 Tiempo estimado, sin la cola: menos de 10 minutos por trabajo (el bloque 1 tiene 1408 frames y el 3, 737). Salidas:
 `resultados/matriz/nuevo/<bloque>/` (`cpu/`, `gpu/` y `analisis/`) y `resultados/clasificacion/prediccion/<bloque>/`.
 
+Medidas de tiempo en los nodos de la Blackwell (Xeon Gold 6548Y+) y sistemas grandes reales (bloque 2, unas 520 000
+partículas, y `nvt`, 2,1 millones). Los trabajos van encadenados, para que no compitan entre ellos en el mismo nodo:
+
+```bash
+# 0. Una sola vez: las medidas de los Gold 5320 pasan a otra carpeta; las de escalabilidad de GPU se siguen usando
+test ! -e resultados/tiempos_gold5320 && mv resultados/tiempos resultados/tiempos_gold5320
+mkdir -p resultados/tiempos/escalabilidad
+cp -p resultados/tiempos_gold5320/escalabilidad/gpu_* resultados/tiempos/escalabilidad/
+# 1. GPU: primero los 2,1 millones, que es lo que más memoria necesita
+J=$(sbatch --parsable --export=ALL,CONJUNTO=nvt slurm/gpu_grandes.slurm)
+J=$(sbatch --parsable --dependency=afterany:$J slurm/gpu_grandes.slurm)
+J=$(sbatch --parsable --dependency=afterany:$J --export=ALL,SALIDA=resultados/tiempos/gpu_matriz slurm/gpu_matriz.slurm)
+# 2. CPU con 1 núcleo y con 16: matriz, escalabilidad de SIGMA y FLUIDO, nvt y bloque 2
+for N in 1 16; do
+    J=$(sbatch --parsable --dependency=afterany:$J --cpus-per-task=$N slurm/cpu_tiempos.slurm)
+    J=$(sbatch --parsable --dependency=afterany:$J --cpus-per-task=$N slurm/cpu_escalabilidad.slurm)
+    J=$(sbatch --parsable --dependency=afterany:$J --cpus-per-task=$N --export=ALL,CLASE=FLUIDO slurm/cpu_escalabilidad.slurm)
+    J=$(sbatch --parsable --dependency=afterany:$J --cpus-per-task=$N --export=ALL,CONJUNTO=nvt slurm/cpu_grandes.slurm)
+    J=$(sbatch --parsable --dependency=afterany:$J --cpus-per-task=$N slurm/cpu_grandes.slurm)
+done
+# 3. Cuando terminen (todos COMPLETED en sacct), en el nodo de entrada y con conda cargado:
+python scripts/tiempos/comparar_tiempos.py --gpu-float64 resultados/tiempos/gpu_matriz/gpu_matriz_tiempos_float64.csv \
+    --gpu-float32 resultados/tiempos/gpu_matriz/gpu_matriz_tiempos_float32.csv
+python scripts/tiempos/comparar_escalabilidad.py
+python scripts/tiempos/comparar_escalabilidad.py --clase FLUIDO
+python scripts/tiempos/comparar_grandes.py
+for C in bloque2_grande nvt; do
+    python scripts/matriz/comparar_cpu_gpu.py --sin-clasificacion --carpeta-gpu resultados/tiempos/grandes/$C/gpu \
+        --matriz-cpu resultados/tiempos/grandes/$C/cpu_hilos_1/matriz.csv --salida resultados/tiempos/grandes/$C/analisis
+done
+```
+
+Tiempo estimado sin la cola, con los tiempos del Gold 5320: unas 4 horas en total (el bloque 2 en CPU, ~80 minutos con 1
+núcleo y ~60 con 16; los de GPU, menos de 10 minutos cada uno).
+
+Figuras de la predicción de los bloques 1 y 3 con el redondeo corregido (17/12/2026). Solo se repite `predecir.py` con las
+matrices que ya hay en `resultados/matriz/nuevo/<bloque>/cpu/`; no se usa `cpu_prediccion.slurm`, porque las recalcularía
+y la comparación CPU–GPU documentada es con esas matrices. Cada bloque va en el modelo de CPU en el que se predijo (el 1,
+Silver 4210R; el 3, Gold 5320), para que las predicciones puedan salir idénticas. Con conda cargado y `tfg` activo:
+
+```bash
+test ! -e resultados/clasificacion/prediccion_antes && cp -rp resultados/clasificacion/prediccion resultados/clasificacion/prediccion_antes
+export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1
+sbatch -p ladon_v4_short -c 4 --mem=8G -t 00:20:00 --exclude=ladon[01-04],ladon[17-20] -o slurm/salidas/predecir_%j.out \
+    --wrap "python scripts/clasificacion/predecir.py --bloque bloque1_prueba"
+sbatch -p ladon_v4_short -c 4 --mem=8G -t 00:20:00 --exclude=ladon[01-04],ladon[09-12] -o slurm/salidas/predecir_%j.out \
+    --wrap "python scripts/clasificacion/predecir.py --bloque bloque3_fusion"
+unset OMP_NUM_THREADS OPENBLAS_NUM_THREADS
+# cuando terminen: las predicciones tienen que ser idénticas (solo cambia el título de la figura)
+for B in bloque1_prueba bloque3_fusion; do
+    cmp resultados/clasificacion/prediccion{_antes,}/$B/prediccion_predicciones.csv && echo "$B: idénticas"
+done
+```
+
 Para vigilar los trabajos:
 
 ```bash
@@ -207,4 +266,5 @@ scp 'USUARIO@SERVIDOR:~/TFG_estructuras2D/slurm/salidas/*' resultados/ladon/sali
 
 - Las comillas y el `/*` copian el contenido de cada carpeta, con la misma estructura que en Ladón.
 - Ningún script escribe en `resultados/ladon/`: lo que se trae no se sobrescribe al ejecutar algo en el portátil.
+- `resultados/ladon/tiempos_gold5320/` es el histórico de los Gold 5320 (en el portátil, renombrada el 17/12/2026).
 - `resultados/` no se sube al repositorio.
