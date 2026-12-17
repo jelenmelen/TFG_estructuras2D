@@ -4,9 +4,11 @@ Genera la matriz de características en GPU: una fila por frame de todos los fic
 USO (desde la carpeta raíz, en un nodo de GPU):
     python scripts/matriz/gpu_generar_matriz.py --tipo float64 [--lote 65536]
     python scripts/matriz/gpu_generar_matriz.py --tipo float32
-En el clúster: sbatch slurm/gpu_matriz.slurm (las dos precisiones)
+    --datos: otra carpeta de ficheros .nc (un bloque de HSSS_2D_nuevo, con su --salida). Las series mal etiquetadas
+        (lectura.SERIES_CORREGIDAS) solo se corrigen si la carpeta es datos/HSSS_2D
+En el clúster: sbatch slurm/gpu_matriz.slurm (las dos precisiones) y, con los datos nuevos, slurm/gpu_prediccion.slurm
 
-Se guarda en resultados/matriz/gpu/, con el mismo formato que la CPU y el tipo en el nombre:
+Se guarda en resultados/matriz/gpu/ (o en --salida), con el mismo formato que la CPU y el tipo en el nombre:
     gpu_matriz_<tipo>.csv              información y 26 características de cada frame
     gpu_matriz_tiempos_<tipo>.csv      tiempo de cada etapa, por frame
     gpu_matriz_parametros_<tipo>.json  parámetros del cálculo y entorno
@@ -14,6 +16,7 @@ Se guarda en resultados/matriz/gpu/, con el mismo formato que la CPU y el tipo e
 """
 
 import argparse
+import os
 from pathlib import Path
 
 import numpy as np
@@ -34,22 +37,31 @@ def main():
     argumentos = argparse.ArgumentParser(description="Matriz de características en GPU")
     argumentos.add_argument("--tipo", choices=list(TIPOS), default="float64", help="precisión del cálculo")
     argumentos.add_argument("--lote", type=int, default=gm.LOTE, help="partículas por lote en los momentos de Hu")
+    argumentos.add_argument("--datos", type=Path, default=CARPETA_DATOS, help="carpeta de los ficheros .nc")
+    argumentos.add_argument("--salida", type=Path, default=CARPETA_SALIDA, help="carpeta de salida")
     opciones = argumentos.parse_args()
     tipo = TIPOS[opciones.tipo]
+    salida = opciones.salida
+    corregir = opciones.datos.resolve() == CARPETA_DATOS.resolve()
+    infos = listar_ficheros(opciones.datos, corregir)
+    if len(infos) == 0:
+        argumentos.error(f"no hay ficheros .nc en {opciones.datos}")
 
-    filas, tiempos, t_lectura = gm.generar_matriz(listar_ficheros(CARPETA_DATOS), tipo, opciones.lote)
+    filas, tiempos, t_lectura = gm.generar_matriz(infos, tipo, opciones.lote)
 
-    CARPETA_SALIDA.mkdir(parents=True, exist_ok=True)
+    salida.mkdir(parents=True, exist_ok=True)
     sufijo = opciones.tipo
-    mt.guardar_csv(CARPETA_SALIDA / f"gpu_matriz_{sufijo}.csv", filas)
-    mt.guardar_csv(CARPETA_SALIDA / f"gpu_matriz_tiempos_{sufijo}.csv", tiempos)
+    mt.guardar_csv(salida / f"gpu_matriz_{sufijo}.csv", filas)
+    mt.guardar_csv(salida / f"gpu_matriz_tiempos_{sufijo}.csv", tiempos)
     extra = gm.parametros_gpu(tipo, opciones.lote)
-    mt.guardar_parametros(CARPETA_SALIDA / f"gpu_matriz_parametros_{sufijo}.json", len(filas), t_lectura, extra)
+    extra["carpeta_datos"] = os.path.relpath(opciones.datos, RAIZ)
+    extra["corregir_series"] = corregir
+    mt.guardar_parametros(salida / f"gpu_matriz_parametros_{sufijo}.json", len(filas), t_lectura, extra)
 
     texto = f"GPU, {sufijo}, lote de Hu = {opciones.lote}\n" + mt.texto_resumen(filas, tiempos, t_lectura)
     print(texto)
-    (CARPETA_SALIDA / f"gpu_matriz_resumen_{sufijo}.txt").write_text(texto + "\n", encoding="utf-8")
-    print(f"\nGuardado en {CARPETA_SALIDA}")
+    (salida / f"gpu_matriz_resumen_{sufijo}.txt").write_text(texto + "\n", encoding="utf-8")
+    print(f"\nGuardado en {salida}")
 
 
 if __name__ == "__main__":

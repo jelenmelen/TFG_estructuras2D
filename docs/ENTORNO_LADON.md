@@ -41,6 +41,8 @@ pip install cupy-cuda12x
 Datos copiados desde el portátil:
 `scp -r datos/HSSS_2D USUARIO@SERVIDOR:~/TFG_estructuras2D/datos/`
 
+El segundo conjunto, `datos/HSSS_2D_nuevo` (4,5 GB), está solo en Ladón.
+
 Para actualizar el código: `git pull` en `~/TFG_estructuras2D`.
 
 **Versiones:** Python 3.12.16, NumPy 2.5.5, SciPy 1.18.1, scikit-learn 1.9.1, CuPy 14.2.0 (`cupy-cuda12x`),
@@ -82,6 +84,8 @@ Se lanzan desde la raíz del proyecto (`~/TFG_estructuras2D`). La salida de cada
 | `cpu_tiempos.slurm`           | Tiempos de la matriz en CPU con 1 o 16 núcleos y comprobación de la matriz | `ladon_v4_short` |
 | `cpu_escalabilidad.slurm`     | Escalabilidad por mosaico en CPU con 1 o 16 núcleos                        | `ladon_v4_short` |
 | `gpu_escalabilidad.slurm`     | Escalabilidad por mosaico en GPU, float64 y float32                        | `gpu_v4_short`   |
+| `cpu_prediccion.slurm`        | Matriz de un bloque de `HSSS_2D_nuevo` en CPU y predicción                 | `ladon_v4_short` |
+| `gpu_prediccion.slurm`        | La misma matriz en GPU, float64 y float32, y comparación con la de CPU     | `gpu_v4_short`   |
 
 Los de GPU usan siempre la RTX PRO 4500 Blackwell y el módulo `CUDA/12.9.1`.
 
@@ -127,6 +131,21 @@ python scripts/tiempos/comparar_escalabilidad.py
   eval "$(/usr/local/modules/x64_v4/software/Miniconda3/25.7.0-2/bin/conda shell.bash hook)"
   conda activate tfg
   ```
+
+Predicción de `HSSS_2D_nuevo`, un bloque cada vez (hace falta `resultados/matriz/cpu/matriz.csv`, de
+`cpu_matriz.slurm`):
+
+```bash
+# bloque 1 (por defecto): matriz en CPU y predicción; cuando termine, matriz en GPU y comparación
+P=$(sbatch --parsable slurm/cpu_prediccion.slurm)
+sbatch --dependency=afterok:$P slurm/gpu_prediccion.slurm
+# bloque 3
+P=$(sbatch --parsable --export=ALL,BLOQUE=bloque3_fusion slurm/cpu_prediccion.slurm)
+sbatch --dependency=afterok:$P --export=ALL,BLOQUE=bloque3_fusion slurm/gpu_prediccion.slurm
+```
+
+Tiempo estimado, sin la cola: menos de 10 minutos por trabajo (el bloque 1 tiene 1408 frames y el 3, 737). Salidas:
+`resultados/matriz/nuevo/<bloque>/` (`cpu/`, `gpu/` y `analisis/`) y `resultados/clasificacion/prediccion/<bloque>/`.
 
 Para vigilar los trabajos:
 

@@ -62,10 +62,11 @@ class Configuracion:
         return self.posiciones.shape[0]
 
 
-def info_fichero(ruta):
+def info_fichero(ruta, corregir_series=True):
     """Extrae la información del nombre del fichero. La serie es "<etiqueta>-p<presión inicial>".
        Así, los ficheros H-p12 -> H-p14 caen en la serie H-p12, porque parten de su configuración.
-       HEX-p40 va a la serie HEX-p60, porque se simuló a p = 60 (SERIES_CORREGIDAS). En total 21 series"""
+       HEX-p40 va a la serie HEX-p60, porque se simuló a p = 60 (SERIES_CORREGIDAS). En total 21 series
+       corregir_series: False para los datos que no son HSSS_2D (en HSSS_2D_nuevo, HEX-p40 sí está a p = 40)"""
     ruta = Path(ruta)
     m = _PATRON.match(ruta.name)    # ruta.name es el nombre del fichero, sin las carpetas
     if m is None:
@@ -76,7 +77,7 @@ def info_fichero(ruta):
     p_inicial = float(m["p"])           # presión inicial
     p_final = float(m["p_final"]) if m["p_final"] else p_inicial  # si no se comprime, p_final = p_inicial
     serie = f"{etiqueta}-p{m['p']}"
-    if serie in SERIES_CORREGIDAS:
+    if corregir_series and serie in SERIES_CORREGIDAS:
         serie = SERIES_CORREGIDAS[serie]
     return InfoFichero(
         ruta=ruta,
@@ -87,13 +88,14 @@ def info_fichero(ruta):
     )
 
 
-def listar_ficheros(carpeta_datos):
+def listar_ficheros(carpeta_datos, corregir_series=True):
     """Devuelve la información de todos los ficheros .nc que hay dentro de la carpeta
-        (buscando también en las subcarpetas), ordenada por ruta (carpeta y nombre)"""
+        (buscando también en las subcarpetas), ordenada por ruta (carpeta y nombre)
+        corregir_series, como en info_fichero"""
     rutas = sorted(Path(carpeta_datos).rglob("*.nc"))   # rglob busca dentro de la carpeta y sus subcarpetas
     infos = []
     for ruta in rutas:
-        infos.append(info_fichero(ruta))
+        infos.append(info_fichero(ruta, corregir_series))
     return infos                                         # devuelve una lista ordenada por ruta
 
 

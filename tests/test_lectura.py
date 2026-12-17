@@ -27,6 +27,20 @@ def test_hex_p40_va_a_la_serie_hex_p60():
     assert i.presion == 40.0
 
 
+def test_sin_corregir_series_hex_p40_se_queda():
+    # en HSSS_2D_nuevo, HEX-p40 sí está simulada a p = 40
+    i = info_fichero("movie-l1.40-HEX-p40-T0.1.nc", corregir_series=False)
+    assert i.serie == "HEX-p40"
+    assert i.presion == 40.0
+
+
+def test_listar_ficheros_sin_corregir_series(tmp_path):
+    (tmp_path / "HEX-p40").mkdir()
+    (tmp_path / "HEX-p40" / "movie-l1.40-HEX-p40-T0.1.nc").touch()      # solo se lee el nombre
+    assert listar_ficheros(tmp_path)[0].serie == "HEX-p60"
+    assert listar_ficheros(tmp_path, corregir_series=False)[0].serie == "HEX-p40"
+
+
 def test_nombre_no_reconocido():
     with pytest.raises(ValueError):
         info_fichero("movie-l1.40-XX-p5-T0.1.nc")        # la clase XX no existe

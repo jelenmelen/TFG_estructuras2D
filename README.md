@@ -39,6 +39,11 @@ La configuración del clúster Ladón está en [docs/ENTORNO_LADON.md](docs/ENTO
 Los ficheros `.nc` no están en el repositorio. Hay que copiarlos en
 `datos/HSSS_2D/`, con las carpetas `FLuid`, `H`, `HEX`, `SQ` y `Sigma`.
 
+El segundo conjunto, `datos/HSSS_2D_nuevo/`, es solo para predecir (nunca se entrena con él) y está solo en Ladón. Se
+usan `bloque1_prueba` (15 series a presiones nuevas) y `bloque3_fusion` (calentamiento fino), cada uno por separado y
+sin mezclarlos con `HSSS_2D`, con las etiquetas independientes de `etiquetas/`
+([docs/DECISIONES.md](docs/DECISIONES.md), apartado 10).
+
 ## Uso
 
 ```bash
@@ -57,6 +62,9 @@ python scripts/clasificacion/clasificar.py        # clasificación por series (u
 python scripts/clasificacion/analizar_fallos.py   # análisis de los fallos y de los frames repetidos
 python scripts/matriz/generar_matriz_ampliada.py  # conjunto ampliado de candidatas (unos 10 minutos)
 python scripts/clasificacion/seleccionar.py       # selección de características sobre el conjunto ampliado (--particiones N para estimar)
+python scripts/matriz/generar_matriz.py --datos datos/HSSS_2D_nuevo/bloque1_prueba \
+    --salida resultados/matriz/nuevo/bloque1_prueba/cpu                     # matriz de un bloque del conjunto nuevo
+python scripts/clasificacion/predecir.py --bloque bloque1_prueba            # entrena con HSSS_2D y predice el bloque
 python scripts/tiempos/psi_un_frame.py            # psi_k por clase y tiempos de la búsqueda de vecinas
 python scripts/tiempos/escalabilidad.py           # escalabilidad por mosaico en CPU (--hilos, --clase, --m, --repeticiones)
 ```
@@ -99,6 +107,7 @@ TFG_estructuras2D/
 │   ├── distribucion_radial.py         g(r) y comprobación del radio de corte
 │   ├── transformadores.py             transformadores de scikit-learn (psi y Hu)
 │   ├── clasificacion.py               clasificadores, validación por series y métricas
+│   ├── prediccion.py                  entrenamiento con HSSS_2D y predicción de HSSS_2D_nuevo
 │   ├── ampliada.py                    conjunto ampliado de características (candidatas para la selección)
 │   ├── seleccion.py                   selectores de scikit-learn y frecuencia de cada columna
 │   └── redes.py                       redes perfectas para las pruebas
@@ -117,6 +126,7 @@ TFG_estructuras2D/
 │   ├── test_distribucion_radial.py    g(r) y comparación de criterios
 │   ├── test_transformadores.py        transformadores
 │   ├── test_clasificacion.py          validación por series y métricas
+│   ├── test_prediccion.py             etiquetas independientes, probabilidades y métricas de la predicción
 │   ├── test_ampliada.py               conjunto ampliado (histograma, percentiles y columnas comunes)
 │   ├── test_seleccion.py              selectores con datos sintéticos
 │   ├── test_gpu_compartidos.py        NumPy frente a CuPy en los módulos compartidos (solo con GPU)
@@ -142,6 +152,7 @@ TFG_estructuras2D/
 │   │   └── comparar_caminos.py        transformadores frente a la matriz
 │   ├── clasificacion/
 │   │   ├── clasificar.py              clasificación y métricas
+│   │   ├── predecir.py                entrena con HSSS_2D y predice un bloque de HSSS_2D_nuevo
 │   │   ├── analizar_fallos.py         análisis de los fallos y de los frames repetidos
 │   │   └── seleccionar.py             selección de características (filtro, envolvente e integrado)
 │   ├── tiempos/
@@ -159,6 +170,8 @@ TFG_estructuras2D/
 │   ├── tests_gpu.slurm                tests de GPU (NumPy/CPU frente a CuPy)
 │   ├── gpu_matriz.slurm               matriz en GPU, float64 y float32
 │   ├── comparar_cpu_gpu.slurm         matriz de CPU frente a las de GPU (sin GPU)
+│   ├── cpu_prediccion.slurm           matriz de un bloque de HSSS_2D_nuevo en CPU y predicción
+│   ├── gpu_prediccion.slurm           la misma matriz en GPU y comparación con la de CPU
 │   ├── cpu_tiempos.slurm              tiempos de la matriz en CPU (1 o 16 núcleos)
 │   ├── cpu_escalabilidad.slurm        escalabilidad por mosaico en CPU (1 o 16 núcleos)
 │   ├── gpu_escalabilidad.slurm        escalabilidad por mosaico en GPU, float64 y float32
@@ -173,12 +186,14 @@ TFG_estructuras2D/
 │   ├── matriz/
 │   │   ├── cpu/                       matriz, tiempos y parámetros en CPU
 │   │   ├── gpu/                       lo mismo en GPU (float64 y float32)
+│   │   ├── nuevo/<bloque>/            matriz de cada bloque de HSSS_2D_nuevo (cpu/, gpu/ y analisis/)
 │   │   ├── ampliada/                  conjunto ampliado de candidatas
 │   │   └── analisis/                  figuras de la matriz, comparación de caminos y CPU frente a GPU
 │   ├── clasificacion/
 │   │   ├── sin_pesos/                 resultados principales
 │   │   ├── balanced/                  con class_weight='balanced'
 │   │   ├── fallos/                    análisis de los fallos
+│   │   ├── prediccion/<bloque>/       predicción de cada bloque de HSSS_2D_nuevo
 │   │   └── seleccion/                 selección de características
 │   ├── tiempos/                       psi en un frame y comparación de tiempos CPU frente a GPU
 │   │   ├── cpu_hilos_1/               matriz con 1 núcleo (cpu_tiempos.slurm)
@@ -204,3 +219,5 @@ TFG_estructuras2D/
 - [x] Validación en Ladón: CPU frente a GPU, tiempos y escalabilidad de SIGMA (15/12/2026)
 - [x] Escalabilidad de FLUIDO en GPU
 - [x] Medidas de CPU con 1 núcleo en el Gold 5320 y escalabilidad de FLUIDO en CPU (15/12/2026)
+- [x] Predicción de HSSS_2D_nuevo (programada)
+- [ ] Predicción de los bloques 1 y 3 en Ladón

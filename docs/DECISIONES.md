@@ -699,3 +699,69 @@ matriz.csv no cambian.
   descriptor además de por columna.
 - El envolvente usa regresión logística para ordenar las columnas, no el clasificador final.
 - 21 series y una semilla, como en la decisión 8.
+
+
+## 10. Predicción del conjunto nuevo, HSSS_2D_nuevo (17/12/2026)
+
+Carta del cotutor del 16/12/2026 (la del dataset) y LEEME del conjunto. Es solo para predecir. Código: prediccion.py,
+scripts/clasificacion/predecir.py, slurm/cpu_prediccion.slurm y slurm/gpu_prediccion.slurm.
+
+**Qué se usa:**
+- Bloque 1 (bloque1_prueba; 128 ficheros, 15 series a presiones que no están en HSSS_2D): acierto, matriz de
+  confusión y clase predicha frente a T.
+- Bloque 3 (bloque3_fusion; 67 ficheros, SQ-p8, H-p10, SIGMA-p12 y HEX-p60): clase predicha y probabilidad frente a T.
+- Pendientes, si da tiempo: el bloque 2 (unas 520 000 partículas) y los complementos (hasta 2,1 millones), para la
+  dependencia con N y los tiempos de CPU frente a GPU.
+- Cada bloque se procesa por separado y nunca junto con HSSS_2D: hay series y ficheros que se llaman igual.
+
+**Entrenamiento:**
+- Con HSSS_2D completa, los 1133 frames, y su HEX-p40 en la serie HEX-p60 (decisión 8), como dice la carta (apartado
+  3.1). El LEEME (8.1) propone sustituir esa HEX-p40 o quitarla: no se hace, para que los resultados anteriores sigan
+  valiendo.
+- Un modelo final por clasificador y conjunto: la misma búsqueda que en cada partición de la decisión 8 (mismas
+  rejillas, StratifiedGroupKFold(3) por series, exactitud balanceada, semilla 0, sin pesos), ahora con las 21 series.
+  Los hiperparámetros los elige esa búsqueda, así que pueden no ser los de una partición concreta.
+- El frame 0 se usa en el entrenamiento, como hasta ahora, y se descarta en la predicción, como pide la carta. Es una
+  asimetría: en los dos conjuntos el frame 0 es el final de la temperatura anterior o la configuración de partida.
+
+**Etiqueta independiente** (etiquetas/etiquetas_bloque1.csv y etiquetas_bloque3.csv):
+- La clase del nombre es solo la estructura de partida. La etiqueta se calcula sin ningún clasificador (desplazamiento
+  cuadrático medio y red de vecinas), es una por fichero y vale para los frames 1 a 10.
+- Se cruza por el nombre del fichero, que no se repite dentro de cada bloque. Da error si falta o sobra algún fichero, si
+  la carpeta no es la del bloque o si no coincide la temperatura.
+- El acierto solo cuenta los frames con una de las cinco clases: 1040 en el bloque 1 (104 ficheros) y 640 en el 3 (64).
+  Los de transformado (21 y 2 ficheros) e indeterminado (3 y 1) se predicen y se guardan en el mismo CSV con
+  cuenta = 0, para discutirlos.
+
+**HEX-p40 del bloque 1**: está simulada de verdad a p = 40, así que no va a la serie HEX-p60. La corrección de series
+(SERIES_CORREGIDAS) solo se aplica si la carpeta de datos es datos/HSSS_2D; en cualquier otra, no. Comprobado
+(17/12/2026): sin opciones y con --datos datos/HSSS_2D, matriz.csv sale idéntica a la anterior.
+
+**Matriz en CPU y en GPU.** La predicción se hace con la matriz de CPU. La de GPU (float64 y float32) se calcula también
+para los dos bloques y se compara con la de CPU (comparar_cpu_gpu.py, mismas tolerancias que en el apartado 4), para
+comprobar que coinciden con datos nuevos. La comparación va al final del trabajo de GPU, porque sin clasificación son
+segundos.
+
+**Salidas:** resultados/matriz/nuevo/<bloque>/ (cpu/, gpu/ y analisis/) y resultados/clasificacion/prediccion/<bloque>/.
+
+**Probabilidades:**
+- kNN, random forest y MLP: predict_proba. En las figuras, la media de los frames 1 a 10.
+- SVM: CalibratedClassifierCV (sigmoide, ensemble=False) con los mismos pliegues por series que la búsqueda interna. No
+  se usa SVC(probability=True) por dos motivos:
+  - Su calibración interna no conoce las series y mezclaría frames de una misma serie.
+  - Está obsoleto. Comprobado en el entorno tfg (17/12/2026), con scikit-learn 1.9.1: da un FutureWarning (obsoleto
+    desde la 1.9, se elimina en la 1.11). CalibratedClassifierCV no da ningún aviso.
+- La clase predicha de la SVM es la de SVC.predict, y en algún frame puede no ser la más probable tras calibrar.
+  prediccion_resumen.csv guarda en cuántos pasa (probabilidad_distinta). En los demás clasificadores solo puede pasar si
+  hay un empate de probabilidad.
+
+**Limitaciones:**
+- Fuera del rango de temperaturas del entrenamiento: SQ llega a T = 0,2, H y SIGMA a 0,25 y HEX y FLUIDO a 0,5. No es
+  solo HEX-p60 por encima de 0,5: también los sólidos de SQ y SIGMA que aguantan a T mayor (SQ-p7, SQ-p9 y SQ-p8 a 0,25;
+  SIGMA-p12 a 0,275).
+- Una transición a mitad de un fichero queda como indeterminado: la etiqueta no dice en qué frame ocurre.
+- De los transformados solo se sabe z (cerca de 6), no la estructura final.
+- Cada serie parte del último frame de un fichero de HSSS_2D, y los frames de un fichero no son independientes.
+- Una sola semilla.
+
+**Resultados:** pendientes de ejecutar en Ladón.
