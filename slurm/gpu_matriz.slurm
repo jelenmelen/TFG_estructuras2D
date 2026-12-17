@@ -32,6 +32,10 @@ nvidia-smi
 # nodo y modelo de su CPU, para comprobar que es el de las medidas de CPU (cpu_tiempos.slurm)
 mkdir -p $SALIDA
 { echo "Nodo: $SLURMD_NODENAME"; lscpu; } | tee $SALIDA/gpu_lscpu.txt
+if ! grep -q "6548Y+" $SALIDA/gpu_lscpu.txt; then
+    echo "Error: la CPU de este nodo no es un Xeon Gold 6548Y+" >&2
+    exit 1
+fi
 # las dos precisiones, para compararlas después con la matriz de CPU
 python scripts/matriz/gpu_generar_matriz.py --tipo float64 --salida $SALIDA
 python scripts/matriz/gpu_generar_matriz.py --tipo float32 --salida $SALIDA

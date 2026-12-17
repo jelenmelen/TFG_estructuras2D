@@ -3,6 +3,7 @@ datos/
 resultados/
 slurm/salidas/*.out
 slurm/salidas/*.err
+slurm/salidas/*.txt
 
 # Python
 __pycache__/

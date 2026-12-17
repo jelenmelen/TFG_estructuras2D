@@ -216,7 +216,7 @@ cotutor en la carta del 10/11/2026 (apartado 1, "Valoración general": "mismo c�
 NumPy/CuPy para CPU y GPU") y en la del 12/11/2026 (apartado 2.1: "la función recibe el
 módulo, numpy o cupy, como parámetro" y "garantiza una comparación equitativa").
 
-**Pendiente para la GPU:**
+**Pendiente para la GPU (resuelto):**
 - Probar los módulos compartidos con CuPy en el clúster: hasta ahora solo se han ejecutado con NumPy (01/12/2026;
   las funciones que usan existen en CuPy 14.2). En concreto, falta comprobar nanmean con números complejos, que
   usan psi_global y resumir. Hecho (15/12/2026): lo cubren los tests de GPU en Ladón (74 de 74, NumPy frente a
@@ -561,7 +561,8 @@ ladon_v4_short no es homogénea:
   se anotan los tres en la memoria, como pidió el cotutor.
 - Las medidas de 1 y de 16 núcleos tienen que ir en el mismo modelo para que su cociente solo dependa de los hilos.
   Decisión: cpu_tiempos.slurm y cpu_escalabilidad.slurm fijan el Gold 5320 y se repiten las de 1 núcleo. Hecho
-  (15/12/2026, por la tarde): todas las medidas de tiempo de CPU del apartado 4 son ya del Gold 5320.
+  (15/12/2026, por la tarde): todas las medidas de tiempo de CPU del apartado 4 son ya del Gold 5320
+  (sustituidas el 17/12/2026: ver el cambio de abajo).
   - Nodos de ladon_v4_short (sinfo): ladon01-04 (40 CPU), ladon09-12 (20 CPU, Silver 4210R) y ladon17-20 (52 CPU,
     Gold 5320). No tienen features, así que no vale --constraint, y --nodelist pediría todos los nodos de la lista:
     se usa --exclude=ladon[01-04],ladon[09-12].
@@ -587,8 +588,9 @@ misma CPU y la misma GPU, sin mezclar equipos.
 - **Hecho (17/12/2026): CPU en ladon28 y GPU en ladon27**, todos los trabajos COMPLETED y con los .err vacíos. Los dos nodos son
   iguales: Xeon Gold 6548Y+ (lscpu.txt de cada medida). Salidas en resultados/ladon/salidas/:
   - GPU, en ladon27: gpu_grandes de nvt (109583) y del bloque 2 (109584), gpu_matriz (109585) y gpu_escalabilidad de SIGMA
-    (109623) y de FLUIDO (109624). gpu_escalabilidad.slurm no escribe el nodo: está en el nombre de su salida y en
-    sacct_gpu_escalabilidad.txt.
+    (109623) y de FLUIDO (109624). En estos dos últimos el nodo está en el nombre de la salida y
+    en sacct_gpu_escalabilidad.txt; desde ahora lo escribe el propio gpu_escalabilidad.slurm (gpu_lscpu_<clase>.txt) y para si
+    la CPU no es el 6548Y+.
   - CPU, en ladon28, con 1 núcleo y con 16: cpu_tiempos (109586 y 109591), cpu_escalabilidad de SIGMA (109587 y 109592) y de
     FLUIDO (109588 y 109593), y cpu_grandes de nvt (109589 y 109594) y del bloque 2 (109590 y 109595).
 - **Regla:** CPU y GPU se comparan siempre con estas medidas (resultados/ladon/tiempos/). Las del Gold 5320 no se borran, pero

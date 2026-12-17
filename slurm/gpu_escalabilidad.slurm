@@ -27,7 +27,13 @@ export OMP_NUM_THREADS=$SLURM_CPUS_PER_TASK
 export OPENBLAS_NUM_THREADS=$SLURM_CPUS_PER_TASK
 
 nvidia-smi
-mkdir -p resultados/tiempos/escalabilidad
-lscpu | tee resultados/tiempos/escalabilidad/gpu_lscpu.txt
+SALIDA=resultados/tiempos/escalabilidad
+mkdir -p $SALIDA
+# el nodo y su CPU, un fichero por clase. Solo vale el Gold 6548Y+: si Slurm da otro nodo, el trabajo se para
+{ echo "Nodo: $SLURMD_NODENAME"; lscpu; } | tee $SALIDA/gpu_lscpu_${CLASE}.txt
+if ! grep -q "6548Y+" $SALIDA/gpu_lscpu_${CLASE}.txt; then
+    echo "Error: la CPU de este nodo no es un Xeon Gold 6548Y+" >&2
+    exit 1
+fi
 python scripts/tiempos/gpu_escalabilidad.py --tipo float64 --clase $CLASE
 python scripts/tiempos/gpu_escalabilidad.py --tipo float32 --clase $CLASE

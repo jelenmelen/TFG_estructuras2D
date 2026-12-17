@@ -18,8 +18,9 @@ del clúster. Configurado y probado el 1 de diciembre de 2026.
 - **Nodos de las medidas de tiempo, en CPU y en GPU:** ladon27, 28 y 29 (`gpu_v4_short`), con 64 CPU (Xeon Gold 6548Y+)
   y 7 u 8 Blackwell cada uno (DECISIONES.md, apartado 6). Los trabajos solo de CPU entran en esa partición sin pedir GPU
   (sin `--gres`; comprobado el 17/12/2026 con el trabajo 109577). Se excluyen los demás nodos de la partición, que tienen
-  otras GPU: `#SBATCH --exclude=ladon25,ladon301,ladon[30502-30503]`. No se usa `--nodelist`, porque
-  pediría todos los nodos de la lista para el mismo trabajo. Los slurm de CPU comprueban con `lscpu` que el modelo es el
+  otras GPU: `#SBATCH --exclude=ladon25,ladon301,ladon[30502-30503]`. No se usa `--nodelist` con
+  varios nodos, porque los pide todos a la vez para el mismo trabajo. Con uno solo (por ejemplo, `--nodelist=ladon27`) sí
+  sirve, y así se lanzó `gpu_escalabilidad` el 17/12/2026. Los slurm de CPU comprueban con `lscpu` que el modelo es el
   6548Y+ y, si no, paran con error. En las medidas del 17/12/2026, la CPU es siempre la de ladon28 y la GPU, la de ladon27.
 - **Mantenimiento:** el del 14 de diciembre de 2026 ya pasó. Con él cambió el driver de la GPU (apartado 4).
 
@@ -93,6 +94,9 @@ Se lanzan desde la raíz del proyecto (`~/TFG_estructuras2D`). La salida de cada
 | `gpu_prediccion.slurm`        | La misma matriz en GPU, float64 y float32, y comparación con la de CPU     | `gpu_v4_short`   |
 
 Los de GPU usan siempre la RTX PRO 4500 Blackwell y el módulo `CUDA/12.9.1`.
+
+La cadena siguiente es la del 14 y el 15/12/2026 (histórica para los tiempos). Para medir tiempos vale la de «Medidas de tiempo
+en los nodos de la Blackwell», más abajo.
 
 Orden de lanzamiento de la parte de GPU. Con `--parsable`, `sbatch` escribe solo el número del trabajo, y se guarda
 en una variable para encadenar los siguientes:
@@ -234,11 +238,12 @@ scancel N                                  # cancelar el trabajo N
 | Trabajos de CPU (15/12/2026, tarde), con el nodo fijado: `cpu_tiempos` con 1 núcleo (108879), `cpu_escalabilidad` de SIGMA con 1 (108880) y de FLUIDO con 1 y 16 (108881 y 108882) | `ladon_v4_short`, Gold 5320: 108880 en ladon19, los demás en ladon17 | **COMPLETED**; después, `comparar_tiempos.py` y `comparar_escalabilidad.py` (SIGMA y `--clase FLUIDO`) en el nodo de entrada |
 | Trabajos de GPU (17/12/2026): `gpu_grandes` de `nvt` (109583) y del bloque 2 (109584), `gpu_matriz` (109585) y `gpu_escalabilidad` de SIGMA (109623) y de FLUIDO (109624) | `gpu_v4_short`, RTX PRO 4500 Blackwell, todos en ladon27 (Xeon Gold 6548Y+) | **COMPLETED** (resultados en DECISIONES.md, apartados 4 y 11) |
 | Trabajos de CPU (17/12/2026), con 1 y 16 núcleos: `cpu_tiempos` (109586 y 109591), `cpu_escalabilidad` de SIGMA (109587 y 109592) y de FLUIDO (109588 y 109593), y `cpu_grandes` de `nvt` (109589 y 109594) y del bloque 2 (109590 y 109595) | `gpu_v4_short` sin GPU, todos en ladon28 (Xeon Gold 6548Y+) | **COMPLETED**; las matrices con 1 y 16 núcleos son idénticas a la de referencia (`resultados/ladon/tiempos/cpu_hilos_<N>/comprobar_matriz.txt`) |
-| `pytest` sin GPU (15/12/2026)                                        | Portátil (los de GPU se saltan)              | **206 pruebas pasan**                       |
+| `pytest` sin GPU (17/12/2026)                                        | Portátil (los 4 ficheros de GPU se saltan)   | **232 pruebas pasan**                       |
 
 Los tiempos de los trabajos de CPU del 14 y el 15/12/2026 (Gold 5320 y Silver 4210R) quedan solo como referencia histórica: CPU y
 GPU se comparan con los del 17/12/2026, medidos en nodos iguales (DECISIONES.md, apartado 6). El nodo de cada medida está en su
-`lscpu.txt` y en `resultados/ladon/salidas/`.
+`lscpu.txt` y en `resultados/ladon/salidas/`. En los trabajos 109623 y 109624 (`gpu_escalabilidad`) está solo en el nombre de la
+salida y en `sacct_gpu_escalabilidad.txt`; desde ahora lo escribe el propio slurm, en `gpu_lscpu_<clase>.txt`.
 
 En las filas del 01/12/2026 se había puesto el Xeon Gold 5320 tomándolo del manual, no de lscpu. Como
 `ladon_v4_short` tiene dos modelos (apartado 1), no se sabe en cuál corrieron.
