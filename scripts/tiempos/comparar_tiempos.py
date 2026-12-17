@@ -6,6 +6,7 @@ la GPU). t_arbol (solo CPU) y t_copia (solo GPU) no tienen aceleración propia, 
 
 USO (desde la carpeta raíz, después de slurm/cpu_tiempos.slurm, con 1 y 16 núcleos, y slurm/gpu_matriz.slurm):
     python scripts/tiempos/comparar_tiempos.py
+    --solo-figuras: no guarda las tablas; --cpu-1, --cpu-16, --gpu-float64, --gpu-float32 y --salida: otras rutas
 Las configuraciones cuyo fichero no existe se saltan con un aviso (hace falta al menos una de CPU y una de GPU).
 
 Se guarda en resultados/tiempos/:
@@ -23,6 +24,7 @@ matplotlib.use("Agg")       # solo se guardan las figuras, no hace falta pantall
 import matplotlib.pyplot as plt
 import numpy as np
 
+from estructuras2d import figuras
 from estructuras2d import matriz as mt
 from estructuras2d import tiempos as tp
 
@@ -110,8 +112,7 @@ def dibujar(resumenes, ruta):
     figura.text(0.01, 0.005, "t_arbol solo existe en CPU y t_copia solo en GPU. Tabla: comparar_tiempos.txt.",
                 fontsize=8, color=GRIS)
     figura.tight_layout()
-    figura.savefig(ruta, dpi=150)
-    plt.close(figura)
+    figuras.guardar_figura(figura, ruta)
 
 
 def main():
@@ -122,7 +123,9 @@ def main():
     argumentos.add_argument("--gpu-float64", type=Path, default=CARPETA_GPU / "gpu_matriz_tiempos_float64.csv")
     argumentos.add_argument("--gpu-float32", type=Path, default=CARPETA_GPU / "gpu_matriz_tiempos_float32.csv")
     argumentos.add_argument("--salida", type=Path, default=CARPETA_TIEMPOS)
+    argumentos.add_argument("--solo-figuras", action="store_true", help="no guarda las tablas")
     opciones = argumentos.parse_args()
+    figuras.comprobar_salida(opciones.salida)
 
     rutas = {
         "CPU 1 núcleo": opciones.cpu_1,
@@ -157,9 +160,10 @@ def main():
 
     salida = opciones.salida
     salida.mkdir(parents=True, exist_ok=True)
-    (salida / "comparar_tiempos.txt").write_text(texto + "\n", encoding="utf-8")
-    mt.guardar_csv(salida / "comparar_tiempos.csv", filas_resumen(resumenes))
-    mt.guardar_csv(salida / "comparar_tiempos_aceleracion.csv", filas_aceleracion(acelera))
+    if not opciones.solo_figuras:
+        (salida / "comparar_tiempos.txt").write_text(texto + "\n", encoding="utf-8")
+        mt.guardar_csv(salida / "comparar_tiempos.csv", filas_resumen(resumenes))
+        mt.guardar_csv(salida / "comparar_tiempos_aceleracion.csv", filas_aceleracion(acelera))
     dibujar(resumenes, salida / "comparar_tiempos.png")
     print(f"\nGuardado en {salida}")
 

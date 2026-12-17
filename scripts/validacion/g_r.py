@@ -4,6 +4,7 @@ Comprobación del radio de corte con la función de distribución radial g(r), y
 Usa todos los frames. Los umbrales solo sirven para informar: el script no elige el radio.
 
 USO (desde la carpeta raíz):    python scripts/validacion/g_r.py
+    --solo-figuras: lo calcula igual (las curvas no se guardan), pero solo guarda las figuras
 Se guarda en resultados/validacion/:
     g_r.png                  g(r) de cada clase
     g_r_H_temperatura.png    g(r) de H por temperatura
@@ -12,6 +13,7 @@ Se guarda en resultados/validacion/:
     g_r.csv                  una fila por fichero
 """
 
+import argparse
 from pathlib import Path
 
 import matplotlib
@@ -20,9 +22,11 @@ import matplotlib.pyplot as plt
 import numpy as np
 
 from estructuras2d import distribucion_radial as dr
+from estructuras2d import figuras
 from estructuras2d import matriz as mt
 from estructuras2d import parametros_orden as po
 from estructuras2d import vecinos as v
+from estructuras2d.figuras import con_coma
 from estructuras2d.lectura import CLASES, leer_frames, listar_ficheros
 from estructuras2d.redes import agitar
 
@@ -248,7 +252,7 @@ def figura_g_r(por_clase):
         g = columna(frames, "g")
         ax.fill_between(r, g.min(axis=0), g.max(axis=0), color="lightsteelblue", label="mín. y máx. de los frames")
         ax.plot(r, g.mean(axis=0), color="navy", linewidth=1.5, label="media")
-        ax.axvline(FACTOR, color="tab:red", linestyle="--", label=f"{FACTOR} d1")
+        ax.axvline(FACTOR, color="tab:red", linestyle="--", label=f"{con_coma(FACTOR)}·d1")
         ax.axvline(np.median(columna(frames, "r_minimo")), color="tab:green", linestyle=":",
                    label="primer mínimo (mediana)")
         ax.set_ylabel("g(r)")
@@ -258,8 +262,7 @@ def figura_g_r(por_clase):
     ejes[-1].set_xlabel("r / d1")
     ejes[-1].set_xlim(0.8, 2.4)
     fig.tight_layout()
-    fig.savefig(CARPETA_SALIDA / "g_r.png", dpi=150)
-    plt.close(fig)
+    figuras.guardar_figura(fig, CARPETA_SALIDA / "g_r.png")
 
 
 def figura_h_temperatura(frames):
@@ -277,7 +280,7 @@ def figura_h_temperatura(frames):
         r = elegidos[0]["r"]
         g = columna(elegidos, "g").mean(axis=0)
         for ax in ejes:
-            ax.plot(r, g, color=color, label=f"T = {temperatura}  ({len(elegidos)} frames)")
+            ax.plot(r, g, color=color, label=f"T = {con_coma(temperatura)}  ({len(elegidos)} frames)")
     for ax in ejes:
         ax.axvline(FACTOR, color="tab:red", linestyle="--")
         ax.set_xlabel("r / d1")
@@ -290,8 +293,7 @@ def figura_h_temperatura(frames):
     ejes[1].set_xlim(1.1, 1.5)
     ejes[1].set_ylim(0, 0.5)
     fig.tight_layout()
-    fig.savefig(CARPETA_SALIDA / "g_r_H_temperatura.png", dpi=150)
-    plt.close(fig)
+    figuras.guardar_figura(fig, CARPETA_SALIDA / "g_r_H_temperatura.png")
 
 
 def figura_factores(por_clase):
@@ -302,17 +304,19 @@ def figura_factores(por_clase):
             continue
         valores = columna(frames, "esperadas")
         ax.plot(FACTORES, valores.mean(axis=0), marker="o", label=f"{etiqueta} ({dr.VECINAS_ESPERADAS[etiqueta]})")
-    ax.axvline(FACTOR, color="black", linestyle="--", label=f"{FACTOR}")
-    ax.set_xlabel("factor (rc = factor * d1)")
+    ax.axvline(FACTOR, color="black", linestyle="--", label=f"{con_coma(FACTOR)}")
+    ax.set_xlabel("factor (rc = factor·d1)")
     ax.set_ylabel("% con las vecinas esperadas")
     ax.legend()
     fig.tight_layout()
-    fig.savefig(CARPETA_SALIDA / "factor_rc.png", dpi=150)
-    plt.close(fig)
+    figuras.guardar_figura(fig, CARPETA_SALIDA / "factor_rc.png")
 
 
 def main():
     """Analiza todos los frames y guarda las tablas y las figuras"""
+    argumentos = argparse.ArgumentParser(description="g(r) por clase y comparación de criterios")
+    argumentos.add_argument("--solo-figuras", action="store_true", help="no guarda las tablas")
+    opciones = argumentos.parse_args()
     CARPETA_SALIDA.mkdir(parents=True, exist_ok=True)
     por_clase = {}
     for etiqueta in CLASES.values():
@@ -335,9 +339,9 @@ def main():
     tabla_criterios(por_clase, lineas)
     texto = "\n".join(lineas)
     print(texto)
-    (CARPETA_SALIDA / "g_r.txt").write_text(texto + "\n", encoding="utf-8")
-
-    guardar_csv(por_fichero)
+    if not opciones.solo_figuras:
+        (CARPETA_SALIDA / "g_r.txt").write_text(texto + "\n", encoding="utf-8")
+        guardar_csv(por_fichero)
     figura_g_r(por_clase)
     figura_h_temperatura(por_clase["H"])
     figura_factores(por_clase)

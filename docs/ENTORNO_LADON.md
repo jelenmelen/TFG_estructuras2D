@@ -238,7 +238,7 @@ scancel N                                  # cancelar el trabajo N
 | Trabajos de CPU (15/12/2026, tarde), con el nodo fijado: `cpu_tiempos` con 1 núcleo (108879), `cpu_escalabilidad` de SIGMA con 1 (108880) y de FLUIDO con 1 y 16 (108881 y 108882) | `ladon_v4_short`, Gold 5320: 108880 en ladon19, los demás en ladon17 | **COMPLETED**; después, `comparar_tiempos.py` y `comparar_escalabilidad.py` (SIGMA y `--clase FLUIDO`) en el nodo de entrada |
 | Trabajos de GPU (17/12/2026): `gpu_grandes` de `nvt` (109583) y del bloque 2 (109584), `gpu_matriz` (109585) y `gpu_escalabilidad` de SIGMA (109623) y de FLUIDO (109624) | `gpu_v4_short`, RTX PRO 4500 Blackwell, todos en ladon27 (Xeon Gold 6548Y+) | **COMPLETED** (resultados en DECISIONES.md, apartados 4 y 11) |
 | Trabajos de CPU (17/12/2026), con 1 y 16 núcleos: `cpu_tiempos` (109586 y 109591), `cpu_escalabilidad` de SIGMA (109587 y 109592) y de FLUIDO (109588 y 109593), y `cpu_grandes` de `nvt` (109589 y 109594) y del bloque 2 (109590 y 109595) | `gpu_v4_short` sin GPU, todos en ladon28 (Xeon Gold 6548Y+) | **COMPLETED**; las matrices con 1 y 16 núcleos son idénticas a la de referencia (`resultados/ladon/tiempos/cpu_hilos_<N>/comprobar_matriz.txt`) |
-| `pytest` sin GPU (17/12/2026)                                        | Portátil (los 4 ficheros de GPU se saltan)   | **232 pruebas pasan**                       |
+| `pytest` sin GPU (17/12/2026)                                        | Portátil (los 4 ficheros de GPU se saltan)   | **252 pruebas pasan**                       |
 
 Los tiempos de los trabajos de CPU del 14 y el 15/12/2026 (Gold 5320 y Silver 4210R) quedan solo como referencia histórica: CPU y
 GPU se comparan con los del 17/12/2026, medidos en nodos iguales (DECISIONES.md, apartado 6). El nodo de cada medida está en su
@@ -281,6 +281,36 @@ scp 'USUARIO@SERVIDOR:~/TFG_estructuras2D/slurm/salidas/*' resultados/ladon/sali
 ```
 
 - Las comillas y el `/*` copian el contenido de cada carpeta, con la misma estructura que en Ladón.
-- Ningún script escribe en `resultados/ladon/`: lo que se trae no se sobrescribe al ejecutar algo en el portátil.
+- Ningún script de figuras o comparación escribe en `resultados/ladon/` (da error): lo que se trae no se sobrescribe al ejecutar
+  algo en el portátil.
 - `resultados/ladon/tiempos_gold5320/` es el histórico de los Gold 5320 (en el portátil, renombrada el 17/12/2026).
 - `resultados/` no se sube al repositorio.
+
+Figuras de la memoria con los resultados de Ladón: se redibujan en el portátil, sin recalcular, en `resultados/figuras_ladon/`, con
+las mismas subcarpetas (DECISIONES.md, apartado 12):
+
+```bash
+L=resultados/ladon; F=resultados/figuras_ladon
+python scripts/tiempos/comparar_tiempos.py --solo-figuras --salida $F/tiempos \
+    --cpu-1 $L/tiempos/cpu_hilos_1/matriz_tiempos.csv --cpu-16 $L/tiempos/cpu_hilos_16/matriz_tiempos.csv \
+    --gpu-float64 $L/tiempos/gpu_matriz/gpu_matriz_tiempos_float64.csv \
+    --gpu-float32 $L/tiempos/gpu_matriz/gpu_matriz_tiempos_float32.csv
+for C in SIGMA FLUIDO; do
+    python scripts/tiempos/comparar_escalabilidad.py --solo-figuras --clase $C \
+        --carpeta $L/tiempos/escalabilidad --salida $F/tiempos/escalabilidad
+done
+python scripts/tiempos/comparar_grandes.py --solo-figuras --carpeta $L/tiempos/grandes \
+    --mosaico $L/tiempos/escalabilidad --salida $F/tiempos/grandes
+python scripts/matriz/comparar_cpu_gpu.py --solo-figuras --matriz-cpu $L/matriz/cpu/matriz.csv \
+    --carpeta-gpu $L/matriz/gpu --salida $F/matriz/analisis
+for B in bloque1_prueba bloque3_fusion; do
+    python scripts/matriz/comparar_cpu_gpu.py --solo-figuras --matriz-cpu $L/matriz/nuevo/$B/cpu/matriz.csv \
+        --carpeta-gpu $L/matriz/nuevo/$B/gpu --salida $F/matriz/nuevo/$B/analisis
+    python scripts/clasificacion/predecir.py --solo-figuras --bloque $B --matriz $L/matriz/nuevo/$B/cpu/matriz.csv \
+        --carpeta $L/clasificacion/prediccion/$B --salida $F/clasificacion/prediccion/$B
+done
+for C in bloque2_grande nvt; do
+    python scripts/matriz/comparar_cpu_gpu.py --solo-figuras --matriz-cpu $L/tiempos/grandes/$C/cpu_hilos_1/matriz.csv \
+        --carpeta-gpu $L/tiempos/grandes/$C/gpu --salida $F/tiempos/grandes/$C/analisis
+done
+```

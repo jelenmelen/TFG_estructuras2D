@@ -5,6 +5,7 @@ USO (desde la carpeta raíz, después de generar_matriz.py con HSSS_2D y con el 
     python scripts/clasificacion/predecir.py --bloque bloque1_prueba     estados no vistos
     python scripts/clasificacion/predecir.py --bloque bloque3_fusion     fusión
     --matriz-entrenamiento, --matriz, --etiquetas y --salida: otras rutas
+    --solo-figuras: dibuja con los CSV ya guardados (en --carpeta; por defecto, la de salida), sin entrenar ni predecir
 En el clúster: sbatch slurm/cpu_prediccion.slurm
 
 El frame 0 de cada fichero nuevo se descarta. El acierto solo cuenta los frames con una de las cinco clases; los de
@@ -25,6 +26,7 @@ Se guarda en resultados/clasificacion/prediccion/<bloque>/:
 """
 
 import argparse
+import csv
 import json
 import os
 import platform
@@ -41,11 +43,12 @@ import scipy
 import sklearn
 from matplotlib.lines import Line2D
 from matplotlib.patches import Patch
-from matplotlib.ticker import FuncFormatter
 
 from estructuras2d import clasificacion as cl
+from estructuras2d import figuras
 from estructuras2d import matriz as mt
 from estructuras2d import prediccion as pr
+from estructuras2d.figuras import con_coma
 
 
 RAIZ = Path(__file__).resolve().parents[2]
@@ -61,7 +64,6 @@ SEMILLA = 0         # la de clasificar.py
 # en Slurm, las CPU asignadas al trabajo; si no, todos los hilos
 PROCESOS = int(os.environ.get("SLURM_CPUS_PER_TASK", -1))
 
-DPI = 300
 # un color y un marcador por clase, los de ver_matriz.py; en gris, lo que no es una clase
 COLORES = {"FLUIDO": "#257de0", "SQ": "#f47230", "H": "#00b894", "SIGMA": "#6a4ce2", "HEX": "#ec4647",
            "transformado": "#8c8c8c", "indeterminado": "#d0d0d0"}
@@ -75,22 +77,12 @@ GRIS = "#666666"
 REJILLA = "#e7e7e7"
 
 
-def con_coma(numero, formato="g"):
-    """Número con coma decimal, como en la memoria"""
-    return format(numero, formato).replace(".", ",")
-
-
 def porcentaje(fraccion):
     """Fracción en %, con un decimal y coma. Los empates redondean hacia arriba (76,25 -> 76,3); format los
         redondea al par (76,2)"""
     valor = Decimal(str(round(100 * fraccion, 6)))      # sin el error de redondeo de la multiplicación
     redondeado = valor.quantize(Decimal("0.1"), rounding=ROUND_HALF_UP)
     return con_coma(redondeado, "f")
-
-
-def _eje_con_coma(valor, _posicion):
-    """Para FuncFormatter: los números del eje con coma decimal"""
-    return con_coma(round(valor, 6))
 
 
 def anotar(filas, nombre, conjunto):
@@ -268,10 +260,8 @@ def dibujar_confusion(confusiones, resumenes, ruta):
             eje.set_yticks(range(len(nombres_filas)), nombres_filas, fontsize=8)
     fig.supxlabel("Clase predicha (* no cuenta para el acierto)")
     fig.supylabel("Etiqueta independiente")
-    barra = fig.colorbar(imagen, ax=ejes, shrink=0.4, label="Fracción de la fila")
-    barra.ax.yaxis.set_major_formatter(FuncFormatter(_eje_con_coma))
-    fig.savefig(ruta, dpi=DPI)
-    plt.close(fig)
+    fig.colorbar(imagen, ax=ejes, shrink=0.4, label="Fracción de la fila")
+    figuras.guardar_figura(fig, ruta)
 
 
 def ordenar_series(datos):
@@ -363,8 +353,7 @@ def dibujar_clase_T(temperaturas, series, ruta):
         eje.set_title(series[p], fontsize=10)
     fig.supxlabel("Temperatura")
     fig.legend(handles=_leyenda_clases(), loc="outside upper center", ncol=7, frameon=False, fontsize=9)
-    fig.savefig(ruta, dpi=DPI)
-    plt.close(fig)
+    figuras.guardar_figura(fig, ruta)
 
 
 def _bordes(temperaturas):
@@ -410,7 +399,6 @@ def dibujar_probabilidad_T(temperaturas, serie, clase_partida, T_maxima, ruta):
             eje.set_ylim(-0.34, 1.04)
             eje.set_yticks([-0.27, -0.13, 0, 0.25, 0.5, 0.75, 1],
                            ["etiqueta", "predicha", "0", "0,25", "0,5", "0,75", "1"], fontsize=8)
-            eje.xaxis.set_major_formatter(FuncFormatter(_eje_con_coma))
             eje.set_title(f"{NOMBRES[combinacion[0]]}, {NOMBRES_CONJUNTO[combinacion[1]]}", fontsize=10)
             eje.grid(axis="y", color=REJILLA, linewidth=0.8)
             eje.set_axisbelow(True)
@@ -428,8 +416,52 @@ def dibujar_probabilidad_T(temperaturas, serie, clase_partida, T_maxima, ruta):
                title_fontsize=11)
     fig.supxlabel("Temperatura")
     fig.supylabel("Probabilidad media (frames 1 a 10)")
-    fig.savefig(ruta, dpi=DPI)
-    plt.close(fig)
+    figuras.guardar_figura(fig, ruta)
+
+
+def dibujar_todo(bloque, datos, entrenamiento, confusiones, resumenes, temperaturas, carpeta):
+    """Las figuras de un bloque: matrices de confusión y clase predicha o probabilidad frente a T"""
+    dibujar_confusion(confusiones, resumenes, carpeta / "prediccion_confusion.png")
+    series = ordenar_series(datos)
+    if bloque == "bloque1_prueba":
+        dibujar_clase_T(temperaturas, series, carpeta / "prediccion_clase_T.png")
+        return
+    for serie in series:
+        clase_partida = datos.etiquetas[datos.series == serie][0]
+        T_maxima = entrenamiento.temperaturas[entrenamiento.etiquetas == clase_partida].max()
+        dibujar_probabilidad_T(temperaturas, serie, clase_partida, T_maxima, carpeta / f"prediccion_{serie}.png")
+
+
+def _leer_csv(ruta):
+    """Lee una tabla como lista de diccionarios (todo como texto)"""
+    with open(ruta, newline="", encoding="utf-8") as f:
+        return list(csv.DictReader(f))
+
+
+def leer_guardado(carpeta):
+    """Lo que usan las figuras, de los CSV de una predicción ya hecha: confusiones, resumenes y temperaturas, como en
+        main"""
+    confusiones = {}
+    for fila in _leer_csv(carpeta / "prediccion_confusion.csv"):
+        combinacion = (fila["clasificador"], fila["conjunto"])
+        if combinacion not in confusiones:
+            confusiones[combinacion] = np.zeros((len(pr.TODAS), len(cl.ETIQUETAS)), dtype=int)
+        i = pr.TODAS.index(fila["real"])
+        for j in range(len(cl.ETIQUETAS)):
+            confusiones[combinacion][i, j] = int(fila[cl.ETIQUETAS[j]])
+
+    resumenes = _leer_csv(carpeta / "prediccion_resumen.csv")
+    for fila in resumenes:
+        fila["exactitud"] = float(fila["exactitud"])
+
+    temperaturas = _leer_csv(carpeta / "prediccion_temperaturas.csv")
+    for fila in temperaturas:
+        fila["temperatura"] = float(fila["temperatura"])
+        fila["n_predicha"] = int(fila["n_predicha"])
+        fila["n_frames"] = int(fila["n_frames"])
+        for clase in cl.ETIQUETAS:
+            fila[f"prob_{clase}"] = float(fila[f"prob_{clase}"])
+    return confusiones, resumenes, temperaturas
 
 
 def main():
@@ -440,6 +472,9 @@ def main():
     argumentos.add_argument("--matriz", type=Path, help="matriz del bloque (resultados/matriz/nuevo/<bloque>/cpu/)")
     argumentos.add_argument("--etiquetas", type=Path, help="CSV de etiquetas (datos/HSSS_2D_nuevo/etiquetas/)")
     argumentos.add_argument("--salida", type=Path, help="carpeta de salida")
+    argumentos.add_argument("--solo-figuras", action="store_true", help="dibuja con los CSV ya guardados")
+    argumentos.add_argument("--carpeta", type=Path,
+                            help="con --solo-figuras, dónde están los CSV (por defecto, --salida)")
     opciones = argumentos.parse_args()
     bloque = opciones.bloque
     rutas = {
@@ -448,9 +483,16 @@ def main():
         "etiquetas": opciones.etiquetas or CARPETA_ETIQUETAS / BLOQUES[bloque],
     }
     carpeta = opciones.salida or CARPETA_SALIDA / bloque
+    figuras.comprobar_salida(carpeta)
 
     entrenamiento = cl.leer_matriz(rutas["matriz_entrenamiento"])
     datos = cl.leer_matriz(rutas["matriz"])
+    if opciones.solo_figuras:
+        confusiones, resumenes, temperaturas = leer_guardado(opciones.carpeta or carpeta)
+        carpeta.mkdir(parents=True, exist_ok=True)
+        dibujar_todo(bloque, datos, entrenamiento, confusiones, resumenes, temperaturas, carpeta)
+        print(f"Figuras guardadas en {carpeta}")
+        return
     etiquetas = pr.unir_etiquetas(datos, pr.leer_etiquetas(rutas["etiquetas"]), bloque)
 
     # el frame 0 es el final de la temperatura anterior: no se predice
@@ -507,15 +549,7 @@ def main():
     guardar_parametros(carpeta / "prediccion_parametros.json", rutas, len(entrenamiento.etiquetas),
                        len(np.unique(entrenamiento.series)), len(filas), int(cuenta.sum()))
 
-    dibujar_confusion(confusiones, resumenes, carpeta / "prediccion_confusion.png")
-    series = ordenar_series(datos)
-    if bloque == "bloque1_prueba":
-        dibujar_clase_T(temperaturas, series, carpeta / "prediccion_clase_T.png")
-    else:
-        for serie in series:
-            clase_partida = datos.etiquetas[datos.series == serie][0]
-            T_maxima = entrenamiento.temperaturas[entrenamiento.etiquetas == clase_partida].max()
-            dibujar_probabilidad_T(temperaturas, serie, clase_partida, T_maxima, carpeta / f"prediccion_{serie}.png")
+    dibujar_todo(bloque, datos, entrenamiento, confusiones, resumenes, temperaturas, carpeta)
 
     texto = texto_tablas(bloque, resumenes, por_serie, confusiones, hiperparametros)
     print("\n" + texto)

@@ -13,11 +13,13 @@ from pathlib import Path
 import matplotlib.pyplot as plt
 import numpy as np
 
+from estructuras2d import figuras
 from estructuras2d.periodicidad import imagen_minima
 from estructuras2d.redes import agitar, red_cuadrada, red_hexagonal
 
 
 RAIZ = Path(__file__).resolve().parents[2]
+RUIDO = 0.08        # desviación del ruido de las redes agitadas
 
 
 def vecinas_a_mano(config, i, nj):
@@ -55,13 +57,13 @@ def main():
     fig, ejes = plt.subplots(2, 2, figsize=(10, 10))
     dibujar(ejes[0, 0], red_cuadrada(8), 4, "Red cuadrada (4 vecinas)")
     dibujar(ejes[0, 1], red_hexagonal(8, 8), 6, "Red hexagonal (6 vecinas)")
-    dibujar(ejes[1, 0], agitar(red_cuadrada(8), 0.08), 4, "Cuadrada agitada (sigma = 0.08)")
-    dibujar(ejes[1, 1], agitar(red_hexagonal(8, 8), 0.08), 6, "Hexagonal agitada (sigma = 0.08)")
+    dibujar(ejes[1, 0], agitar(red_cuadrada(8), RUIDO), 4, f"Cuadrada agitada (sigma = {figuras.con_coma(RUIDO)})")
+    dibujar(ejes[1, 1], agitar(red_hexagonal(8, 8), RUIDO), 6, f"Hexagonal agitada (sigma = {figuras.con_coma(RUIDO)})")
     fig.tight_layout()
 
     salida = RAIZ / "resultados" / "validacion" / "redes.png"
     salida.parent.mkdir(parents=True, exist_ok=True)
-    fig.savefig(salida, dpi=150)
+    figuras.guardar_figura(fig, salida)
     print(f"Figura guardada en {salida}")
 
 

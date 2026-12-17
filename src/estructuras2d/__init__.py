@@ -20,5 +20,6 @@ Módulos (los gpu_* son solo de GPU; periodicidad, parametros_orden y momentos_h
   prediccion          -> entrenamiento con HSSS_2D y predicción de los bloques de HSSS_2D_nuevo
   ampliada            -> conjunto ampliado de características (candidatas para la selección)
   seleccion           -> selectores de scikit-learn y frecuencia de cada columna
+  figuras             -> formato común de las figuras (300 dpi y coma decimal)
   redes               -> redes perfectas para las pruebas
 """

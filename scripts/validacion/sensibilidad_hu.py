@@ -20,6 +20,8 @@ USO (desde la carpeta raíz):
     python scripts/validacion/sensibilidad_hu.py --sin-clasificacion   sin el punto 4
     python scripts/validacion/sensibilidad_hu.py --solo-clasificacion  lee sensibilidad_hu_matrices.csv en vez de
                                                                        calcularlas
+    python scripts/validacion/sensibilidad_hu.py --solo-figuras        dibuja la figura con sensibilidad_hu.csv, sin
+                                                                       calcular nada
 Se guarda en resultados/validacion/:
     sensibilidad_hu_matrices.csv          las 14 características de cada frame y combinación
     sensibilidad_hu_caracteristicas.csv   cambio de cada característica frente a la referencia
@@ -41,9 +43,11 @@ import matplotlib.pyplot as plt
 import numpy as np
 
 from estructuras2d import clasificacion as cl
+from estructuras2d import figuras
 from estructuras2d import matriz as mt
 from estructuras2d import momentos_hu as mh
 from estructuras2d import vecinos as v
+from estructuras2d.figuras import con_coma
 from estructuras2d.lectura import leer_frames, listar_ficheros
 
 
@@ -156,6 +160,23 @@ def leer_matrices(ruta):
     """Lee sensibilidad_hu_matrices.csv como lista de diccionarios"""
     with open(ruta, newline="", encoding="utf-8") as f:
         return list(csv.DictReader(f))
+
+
+def leer_resumen(ruta):
+    """Lee sensibilidad_hu.csv: las filas de filas_resumen con lo que usa dibujar, y si tiene la clasificación"""
+    filas = leer_matrices(ruta)
+    con_clasificacion = f"{cl.CLASIFICADORES[0]}_exactitud_balanceada" in filas[0]
+    columnas = ["radio_parche_d1", "sigma_en_pixeles", "cambio_mediano_peor", "error_giro_peor_porcentaje"]
+    if con_clasificacion:
+        for nombre in cl.CLASIFICADORES:
+            columnas.append(f"{nombre}_exactitud_balanceada")
+    resumen = []
+    for leida in filas:
+        fila = {"pixeles": int(leida["pixeles"])}
+        for columna in columnas:
+            fila[columna] = float(leida[columna])
+        resumen.append(fila)
+    return resumen, con_clasificacion
 
 
 # ---------------------------------------------------------------------------------------
@@ -376,12 +397,12 @@ def _mapa(eje, valores, titulo, formato, marcar=None, escala=None):
             if maximo > minimo:
                 fraccion = (valores[i, j] - minimo) / (maximo - minimo)
             color = "white" if fraccion > 0.6 else "black"
-            eje.text(j, i, formato.format(valores[i, j]).replace(".", ","), ha="center", va="center", color=color, fontsize=9)
+            eje.text(j, i, con_coma(valores[i, j], formato), ha="center", va="center", color=color, fontsize=9)
             if marcar is not None and marcar[i, j]:
                 eje.add_patch(plt.Rectangle((j - 0.47, i - 0.47), 0.94, 0.94, fill=False, edgecolor="red", lw=2))
     etiquetas_radio = []
     for radio in RADIOS:
-        etiquetas_radio.append(str(radio).replace(".", ","))
+        etiquetas_radio.append(con_coma(radio))
     eje.set_xticks(range(len(PIXELES)), PIXELES)
     eje.set_yticks(range(len(RADIOS)), etiquetas_radio)
     eje.set_xlabel("P")
@@ -414,11 +435,10 @@ def dibujar(resumen, ruta, con_clasificacion):
     if con_clasificacion:
         n_filas = 3
     fig, ejes = plt.subplots(n_filas, n_columnas, figsize=(11, 3.4 * n_filas), layout="constrained", squeeze=False)
-    _mapa(ejes[0, 0], sigma, r"$\sigma_g / \Delta x$ (en rojo, < 1)", "{:.2f}", marcar=sigma < 1)
-    referencia = f"R = {REFERENCIA[0]}".replace(".", ",") + f"$\\cdot d_1$, P = {REFERENCIA[1]}"
-    _mapa(ejes[0, 1], cambio, f"Cambio frente a {referencia}\n(mediana, peor característica, en desv.)", "{:.2f}")
-    giro_texto = str(GIRO).replace(".", ",")
-    _mapa(ejes[0, 2], giro, f"Error al girar {giro_texto} rad (%)\n(mediana, peor clase e invariante)", "{:.2f}")
+    _mapa(ejes[0, 0], sigma, r"$\sigma_g / \Delta x$ (en rojo, < 1)", ".2f", marcar=sigma < 1)
+    referencia = f"R = {con_coma(REFERENCIA[0])}$\\cdot d_1$, P = {REFERENCIA[1]}"
+    _mapa(ejes[0, 1], cambio, f"Cambio frente a {referencia}\n(mediana, peor característica, en desv.)", ".2f")
+    _mapa(ejes[0, 2], giro, f"Error al girar {con_coma(GIRO)} rad (%)\n(mediana, peor clase e invariante)", ".2f")
     if con_clasificacion:
         # la misma escala en los cuatro, para que una diferencia de un frame no parezca grande
         minimo = 1.0
@@ -428,13 +448,12 @@ def dibujar(resumen, ruta, con_clasificacion):
         for n in range(len(cl.CLASIFICADORES)):
             nombre = cl.CLASIFICADORES[n]
             f, c = posiciones[n]
-            _mapa(ejes[f, c], exactitudes[nombre], f"Exactitud balanceada, {nombre}, solo Hu", "{:.4f}",
+            _mapa(ejes[f, c], exactitudes[nombre], f"Exactitud balanceada, {nombre}, solo Hu", ".4f",
                   escala=(minimo, 1.0))
         ejes[1, 2].axis("off")
         ejes[2, 2].axis("off")
     fig.suptitle("Sensibilidad de los momentos de Hu al radio del parche R y a los píxeles P")
-    fig.savefig(ruta, dpi=150)
-    plt.close(fig)
+    figuras.guardar_figura(fig, ruta)
 
 
 def main():
@@ -444,7 +463,13 @@ def main():
     argumentos.add_argument("--sin-clasificacion", action="store_true", help="sin la clasificación")
     argumentos.add_argument("--solo-clasificacion", action="store_true",
                             help="lee sensibilidad_hu_matrices.csv en vez de calcular las matrices")
+    argumentos.add_argument("--solo-figuras", action="store_true", help="dibuja sensibilidad_hu.csv sin calcular nada")
     opciones = argumentos.parse_args()
+    if opciones.solo_figuras:
+        resumen, con_clasificacion = leer_resumen(CARPETA_SALIDA / "sensibilidad_hu.csv")
+        dibujar(resumen, CARPETA_SALIDA / "sensibilidad_hu.png", con_clasificacion)
+        print(f"Figura guardada en {CARPETA_SALIDA}")
+        return
     if opciones.cada < 1:
         raise ValueError("--cada debe ser al menos 1")
     CARPETA_SALIDA.mkdir(parents=True, exist_ok=True)

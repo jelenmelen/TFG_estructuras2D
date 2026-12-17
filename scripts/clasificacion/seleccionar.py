@@ -11,6 +11,7 @@ USO (desde la carpeta raíz, después de scripts/matriz/generar_matriz_ampliada.
     python scripts/clasificacion/seleccionar.py --particiones 2      solo las 2 primeras particiones, para estimar
                                                                      el tiempo (no guarda nada)
     --clasificadores knn svm   y   --selectores filtro completo      para hacer solo una parte
+    --solo-figuras      dibuja las frecuencias ya guardadas, sin calcular nada
 Se guarda en resultados/clasificacion/seleccion/:
     seleccion_resumen.csv       métricas de cada clasificador y selector (y la de la matriz base, si está)
     seleccion_columnas.csv      columnas e hiperparámetros elegidos en cada partición
@@ -35,6 +36,7 @@ from sklearn.model_selection import LeaveOneGroupOut
 
 from estructuras2d import ampliada as am
 from estructuras2d import clasificacion as cl
+from estructuras2d import figuras
 from estructuras2d import matriz as mt
 from estructuras2d import seleccion as sl
 
@@ -61,6 +63,23 @@ def leer_base():
             if fila["conjunto"] == "psi+hu":
                 base[fila["clasificador"]] = (float(fila["exactitud_balanceada"]), int(fila["fallos"]))
     return base
+
+
+def leer_veces(ruta_frecuencias, ruta_columnas, nombres):
+    """De seleccion_frecuencias.csv, {(clasificador, selector): veces de cada columna}; y el número de particiones (series
+        de seleccion_columnas.csv)"""
+    veces = {}
+    with open(ruta_frecuencias, newline="", encoding="utf-8") as f:
+        for fila in csv.DictReader(f):
+            clave = (fila["clasificador"], fila["selector"])
+            if clave not in veces:
+                veces[clave] = np.zeros(len(nombres), dtype=int)
+            veces[clave][nombres.index(fila["columna"])] = int(fila["veces"])
+    series = set()
+    with open(ruta_columnas, newline="", encoding="utf-8") as f:
+        for fila in csv.DictReader(f):
+            series.add(fila["serie"])
+    return veces, len(series)
 
 
 def estimar(datos, clasificadores, selectores, n_particiones, memoria):
@@ -216,13 +235,12 @@ def dibujar(veces, nombres, n_particiones, clasificadores, selectores, ruta):
         etiquetas_x.append(f"{selector}\n{nombre}")
     etiquetas_y = []
     for j in orden:
-        etiquetas_y.append(nombres[j])
+        etiquetas_y.append(nombres[j].replace(".", ","))       # solo en la figura: psi6_rc1,30_media
     eje.set_xticks(range(len(combinaciones)), etiquetas_x, fontsize=7, rotation=90)
     eje.set_yticks(range(len(orden)), etiquetas_y, fontsize=7)
     eje.set_title(f"Veces que se elige cada columna (de {n_particiones} particiones)", fontsize=10)
     fig.colorbar(imagen, ax=eje, shrink=0.5, label="Fracción de particiones")
-    fig.savefig(ruta, dpi=150)
-    plt.close(fig)
+    figuras.guardar_figura(fig, ruta)
 
 
 def main():
@@ -231,10 +249,19 @@ def main():
     argumentos.add_argument("--particiones", type=int, default=None, help="solo las N primeras, para estimar")
     argumentos.add_argument("--clasificadores", nargs="+", default=list(cl.CLASIFICADORES))
     argumentos.add_argument("--selectores", nargs="+", default=[sl.COMPLETO] + list(sl.SELECTORES))
+    argumentos.add_argument("--solo-figuras", action="store_true", help="dibuja las frecuencias guardadas")
     opciones = argumentos.parse_args()
 
-    datos = am.leer_matriz_ampliada(RUTA_AMPLIADA)
     nombres = am.nombres_ampliados()
+    if opciones.solo_figuras:
+        veces, n_particiones = leer_veces(CARPETA_SALIDA / "seleccion_frecuencias.csv",
+                                          CARPETA_SALIDA / "seleccion_columnas.csv", nombres)
+        dibujar(veces, nombres, n_particiones, opciones.clasificadores, opciones.selectores,
+                CARPETA_SALIDA / "seleccion_frecuencias.png")
+        print(f"Figura guardada en {CARPETA_SALIDA}")
+        return
+
+    datos = am.leer_matriz_ampliada(RUTA_AMPLIADA)
     malos = int(np.sum(~np.isfinite(datos.X)))
     if malos > 0:
         raise ValueError(f"La matriz ampliada tiene {malos} valores NaN o infinitos: hay que decidir antes qué hacer "

@@ -1019,3 +1019,29 @@ nvt/analisis/comparar_cpu_gpu.txt, 11; con el frame 0 y las tolerancias del apar
   en comparar_grandes_caracteristicas.csv).
 - No medido: qué parte de los máximos de los frames 1 a 10 viene de N y cuál de que la simulación ha seguido. Solo el frame 0
   separa las dos cosas.
+
+## 12. Formato de las figuras (17/12/2026)
+
+**Decisión.** Todas las figuras van a 300 dpi y con coma decimal en todos los números (ejes, barras de color, leyendas, títulos y
+anotaciones). El formato está en un solo sitio, figuras.py, y todos los scripts de figuras guardan con guardar_figura.
+- La coma de los ejes la pone un formato propio y no el idioma del sistema, que puede no estar instalado. Los ejes logarítmicos
+  (potencias de 10) no tienen decimales y no cambian.
+- guardar_figura avisa si queda algún número con punto. Los CSV, TXT y JSON y los nombres de las columnas siguen con punto; en
+  seleccion_frecuencias.png los nombres llevan coma solo en el dibujo (psi6_rc1,30_media).
+
+**Volver a dibujar sin recalcular** (opción --solo-figuras: no escribe ningún CSV, TXT ni JSON):
+- De los CSV guardados: sensibilidad_hu.py, clasificar.py (con y sin --balanced), seleccionar.py, predecir.py, ver_matriz.py,
+  comparar_tiempos.py, comparar_escalabilidad.py, comparar_grandes.py y comparar_cpu_gpu.py (sin clasificar).
+- g_r.py no puede: las curvas no se guardan. Las calcula otra vez (~3 minutos), sin tocar sus tablas. figura_parches.py lee cinco
+  frames de los .nc y dibujar_redes.py usa redes sintéticas: segundos, y solo escriben figuras.
+
+**Figuras de Ladón.** Se redibujan en el portátil con lo traído a resultados/ladon/ y se guardan en resultados/figuras_ladon/, con
+las mismas subcarpetas (comandos en docs/ENTORNO_LADON.md, apartado 5). La memoria usa las de figuras_ladon/. La regla de no
+escribir en resultados/ladon/ la comprueba ahora figuras.comprobar_salida, que da error.
+
+**Comprobado** (17/12/2026), comparando con una copia anterior de resultados/: los 397 CSV, TXT y JSON (con las predicciones) son
+idénticos byte a byte, y resultados/ladon/ entera también; solo cambian los .png. En las de predecir.py, que ya tenían este
+formato, solo cambian las marcas enteras de algunos ejes («1» pasa a «1,0», como en las demás).
+
+**g_r.csv** (resultados/validacion/) es del 30/11/2026, anterior a agrupar HEX-p40 con HEX-p60 (decisión 8). Al repetir g_r.py solo
+cambia la serie de esas 9 filas; los números y g_r.txt salen idénticos.

@@ -4,6 +4,7 @@ Entrena y evalúa los cuatro clasificadores con los tres conjuntos de descriptor
 USO (desde la carpeta raíz, después de generar_matriz.py):
     python scripts/clasificacion/clasificar.py                sin pesos de clase
     python scripts/clasificacion/clasificar.py --balanced     class_weight="balanced", solo random forest y SVM
+    --solo-figuras (con o sin --balanced): dibuja las matrices de confusión ya guardadas, sin clasificar
 Se guarda en resultados/clasificacion/sin_pesos/ (con --balanced, en resultados/clasificacion/balanced/ y con
 clasificacion_balanced_ en vez de clasificacion_):
     clasificacion_resumen.csv           métricas globales de cada combinación
@@ -17,6 +18,7 @@ clasificacion_balanced_ en vez de clasificacion_):
 """
 
 import argparse
+import csv
 import json
 import os
 import platform
@@ -32,6 +34,7 @@ import scipy
 import sklearn
 
 from estructuras2d import clasificacion as cl
+from estructuras2d import figuras
 from estructuras2d import matriz as mt
 
 
@@ -97,6 +100,20 @@ def filas_confusion(confusion):
             fila[cl.ETIQUETAS[j]] = int(confusion[i, j])
         filas.append(fila)
     return filas
+
+
+def leer_confusiones(ruta):
+    """Lee clasificacion_confusion.csv: {(clasificador, conjunto): matriz de confusión}"""
+    confusiones = {}
+    with open(ruta, newline="", encoding="utf-8") as f:
+        for fila in csv.DictReader(f):
+            clave = (fila["clasificador"], fila["conjunto"])
+            if clave not in confusiones:
+                confusiones[clave] = np.zeros((len(cl.ETIQUETAS), len(cl.ETIQUETAS)), dtype=int)
+            i = cl.ETIQUETAS.index(fila["real"])
+            for j in range(len(cl.ETIQUETAS)):
+                confusiones[clave][i, j] = int(fila[cl.ETIQUETAS[j]])
+    return confusiones
 
 
 def tabla_resumen(resumenes, n_series, lineas):
@@ -184,8 +201,7 @@ def dibujar_confusion(confusiones, clasificadores, ruta):
     fig.supxlabel("Clase predicha")
     fig.supylabel("Clase real")
     fig.colorbar(imagen, ax=ejes, shrink=0.4, label="Fracción de la clase real")
-    fig.savefig(ruta, dpi=150)
-    plt.close(fig)
+    figuras.guardar_figura(fig, ruta)
 
 
 def guardar_parametros(ruta, clasificadores, pesos, n_frames, n_series):
@@ -225,7 +241,9 @@ def main():
     """Evalúa todas las combinaciones y guarda los resultados"""
     argumentos = argparse.ArgumentParser(description="Entrena y evalúa los clasificadores")
     argumentos.add_argument("--balanced", action="store_true", help="class_weight='balanced' en random forest y SVM")
-    if argumentos.parse_args().balanced:
+    argumentos.add_argument("--solo-figuras", action="store_true", help="dibuja las matrices de confusión guardadas")
+    opciones = argumentos.parse_args()
+    if opciones.balanced:
         pesos = "balanced"
         clasificadores = cl.CON_PESOS
         prefijo = "clasificacion_balanced"
@@ -235,6 +253,12 @@ def main():
         clasificadores = cl.CLASIFICADORES
         prefijo = "clasificacion"
         carpeta = CARPETA_SALIDA / "sin_pesos"
+
+    if opciones.solo_figuras:
+        confusiones = leer_confusiones(carpeta / f"{prefijo}_confusion.csv")
+        dibujar_confusion(confusiones, clasificadores, carpeta / f"{prefijo}_confusion.png")
+        print(f"Figura guardada en {carpeta}")
+        return
 
     carpeta.mkdir(parents=True, exist_ok=True)
 

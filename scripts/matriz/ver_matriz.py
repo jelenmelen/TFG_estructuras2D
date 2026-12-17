@@ -7,6 +7,7 @@ La separación se mide con la matriz completa, sin ningún clasificador: es solo
       y de qué pareja es: la peor separada
 
 USO (desde la carpeta raíz, después de generar_matriz.py):    python scripts/matriz/ver_matriz.py
+    --solo-figuras: no guarda las tablas
 Se guarda en resultados/matriz/analisis/:
     ver_matriz_dispersion.png      parejas de características, con un punto por frame
     ver_matriz_separacion.png      cada característica, por clase
@@ -14,6 +15,7 @@ Se guarda en resultados/matriz/analisis/:
     ver_matriz.txt                 la misma tabla (lo que se imprime)
 """
 
+import argparse
 from pathlib import Path
 
 import matplotlib
@@ -22,7 +24,9 @@ import matplotlib.pyplot as plt
 import numpy as np
 
 from estructuras2d import clasificacion as cl
+from estructuras2d import figuras
 from estructuras2d import matriz as mt
+from estructuras2d.figuras import con_coma
 
 
 RAIZ = Path(__file__).resolve().parents[2]
@@ -98,8 +102,7 @@ def dibujar_dispersion(datos, ruta):
         eje.set_axisbelow(True)
     manejadores, textos = ejes[0, 0].get_legend_handles_labels()
     fig.legend(manejadores, textos, loc="outside upper center", ncols=len(textos), frameon=False, markerscale=1.5)
-    fig.savefig(ruta, dpi=150)
-    plt.close(fig)
+    figuras.guardar_figura(fig, ruta)
 
 
 def dibujar_separacion(datos, filas, ruta):
@@ -118,22 +121,23 @@ def dibujar_separacion(datos, filas, ruta):
             caja.set_facecolor(COLORES[etiqueta])
         ejes[j].set_xticks(range(1, len(cl.ETIQUETAS) + 1), cl.ETIQUETAS, fontsize=7)
         ejes[j].tick_params(axis="y", labelsize=7)
-        ejes[j].set_title(f"{filas[j]['caracteristica']}  (eta2 = {filas[j]['eta2']:.2f})", fontsize=9)
+        ejes[j].set_title(f"{filas[j]['caracteristica']}  (eta2 = {con_coma(filas[j]['eta2'], '.2f')})", fontsize=9)
     for j in range(n, len(ejes)):
         ejes[j].axis("off")
-    fig.savefig(ruta, dpi=150)
-    plt.close(fig)
+    figuras.guardar_figura(fig, ruta)
 
 
 def main():
     """Dibuja las figuras y guarda la tabla de separación"""
+    argumentos = argparse.ArgumentParser(description="Figuras de la matriz de características")
+    argumentos.add_argument("--solo-figuras", action="store_true", help="no guarda las tablas")
+    opciones = argumentos.parse_args()
     datos = cl.leer_matriz(RUTA_MATRIZ)
     filas = calcular_separaciones(datos)
 
     CARPETA_SALIDA.mkdir(parents=True, exist_ok=True)
     dibujar_dispersion(datos, CARPETA_SALIDA / "ver_matriz_dispersion.png")
     dibujar_separacion(datos, filas, CARPETA_SALIDA / "ver_matriz_separacion.png")
-    mt.guardar_csv(CARPETA_SALIDA / "ver_matriz_separacion.csv", filas)
 
     lineas = []
     lineas.append(f"Separación de las clases en cada característica ({len(datos.etiquetas)} frames)")
@@ -143,7 +147,9 @@ def main():
                       f"{fila['peor_pareja']}")
     texto = "\n".join(lineas)
     print(texto)
-    (CARPETA_SALIDA / "ver_matriz.txt").write_text(texto + "\n", encoding="utf-8")
+    if not opciones.solo_figuras:
+        mt.guardar_csv(CARPETA_SALIDA / "ver_matriz_separacion.csv", filas)
+        (CARPETA_SALIDA / "ver_matriz.txt").write_text(texto + "\n", encoding="utf-8")
     print(f"\nGuardado en {CARPETA_SALIDA}")
 
 

@@ -7,12 +7,13 @@ USO (desde la carpeta raíz, después de slurm/cpu_grandes.slurm, con 1 y 16 nú
     python scripts/tiempos/comparar_grandes.py [--carpeta resultados/tiempos/grandes]
     --mosaico: carpeta de la escalabilidad por mosaico, para dibujar los sistemas reales sobre su curva (SIGMA)
     --matriz-origen: matriz de HSSS_2D; --etiquetas: etiquetas por frame del bloque 2
+    --salida: otra carpeta de salida; --solo-figuras: solo la figura (ni tablas ni características)
 Si falta alguna configuración o algún conjunto, se avisa y se sigue con lo demás.
 
 El frame 0 es la réplica de partida: no entra en los tiempos y en las características se compara aparte.
 Las características de nvt no se comparan: no sale de ningún frame de HSSS_2D (DECISIONES, apartado 11).
 
-Se guarda en --carpeta:
+Se guarda en --salida (por defecto, --carpeta):
     comparar_grandes.txt                  lo que se imprime
     comparar_grandes.csv                  media, mediana y total por conjunto, clase, configuración y etapa
     comparar_grandes_aceleracion.csv      CPU / GPU de las medianas por frame
@@ -31,6 +32,7 @@ from matplotlib.lines import Line2D
 
 from estructuras2d import clasificacion as cl
 from estructuras2d import escalabilidad as es
+from estructuras2d import figuras
 from estructuras2d import grandes as gr
 from estructuras2d import matriz as mt
 from estructuras2d import tiempos as tp
@@ -299,19 +301,22 @@ def dibujar(grupos, carpeta_mosaico, ruta):
     eje.set_ylabel("tiempo por frame (s), mediana", color=GRIS)
     eje.legend(handles=manejadores, loc="lower left", bbox_to_anchor=(0.0, 1.0), frameon=False, fontsize=9, ncol=3)
     figura.tight_layout()
-    figura.savefig(ruta, dpi=300)
-    plt.close(figura)
+    figuras.guardar_figura(figura, ruta)
 
 
 def main():
     """Lee las medidas de los dos conjuntos y guarda las tablas, el texto y la figura"""
     argumentos = argparse.ArgumentParser(description="Sistemas grandes: CPU frente a GPU y dependencia con N")
-    argumentos.add_argument("--carpeta", type=Path, default=CARPETA, help="carpeta de las medidas y de la salida")
+    argumentos.add_argument("--carpeta", type=Path, default=CARPETA, help="carpeta de las medidas")
+    argumentos.add_argument("--salida", type=Path, help="carpeta de salida (por defecto, la de las medidas)")
+    argumentos.add_argument("--solo-figuras", action="store_true", help="solo la figura")
     argumentos.add_argument("--mosaico", type=Path, default=CARPETA_MOSAICO, help="escalabilidad por mosaico")
     argumentos.add_argument("--matriz-origen", type=Path, default=RUTA_ORIGEN, help="matriz de CPU de HSSS_2D")
     argumentos.add_argument("--etiquetas", type=Path, default=RUTA_ETIQUETAS, help="etiquetas por frame del bloque 2")
     opciones = argumentos.parse_args()
     carpeta = opciones.carpeta
+    salida = opciones.salida or carpeta
+    figuras.comprobar_salida(salida)
 
     grupos = []
     for conjunto in CONJUNTOS:
@@ -323,20 +328,25 @@ def main():
     if len(grupos) == 0:
         raise SystemExit(f"No hay medidas en {carpeta}")
 
+    salida.mkdir(parents=True, exist_ok=True)
+    dibujar(grupos, opciones.mosaico, salida / "comparar_grandes.png")
+    if opciones.solo_figuras:
+        print(f"Figura guardada en {salida}")
+        return
+
     texto = texto_tiempos(grupos)
     caracteristicas = comparar_caracteristicas(carpeta, opciones.matriz_origen, opciones.etiquetas)
     if len(caracteristicas) > 0:
         texto += "\n" + texto_caracteristicas(caracteristicas)
     print(texto)
-    (carpeta / "comparar_grandes.txt").write_text(texto + "\n", encoding="utf-8")
-    mt.guardar_csv(carpeta / "comparar_grandes.csv", filas_tiempos(grupos))
+    (salida / "comparar_grandes.txt").write_text(texto + "\n", encoding="utf-8")
+    mt.guardar_csv(salida / "comparar_grandes.csv", filas_tiempos(grupos))
     aceleraciones = filas_aceleracion(grupos)
     if len(aceleraciones) > 0:
-        mt.guardar_csv(carpeta / "comparar_grandes_aceleracion.csv", aceleraciones)
+        mt.guardar_csv(salida / "comparar_grandes_aceleracion.csv", aceleraciones)
     if len(caracteristicas) > 0:
-        mt.guardar_csv(carpeta / "comparar_grandes_caracteristicas.csv", caracteristicas)
-    dibujar(grupos, opciones.mosaico, carpeta / "comparar_grandes.png")
-    print(f"\nGuardado en {carpeta}")
+        mt.guardar_csv(salida / "comparar_grandes_caracteristicas.csv", caracteristicas)
+    print(f"\nGuardado en {salida}")
 
 
 if __name__ == "__main__":

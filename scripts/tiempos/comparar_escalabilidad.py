@@ -8,8 +8,9 @@ repeticiones puede ser distinto en cada configuración).
 
 USO (desde la carpeta raíz, después de cpu_escalabilidad.slurm y gpu_escalabilidad.slurm):
     python scripts/tiempos/comparar_escalabilidad.py [--clase SIGMA]
+    --solo-figuras: no guarda las tablas; --carpeta: las medidas; --salida: otra carpeta de salida
 
-Se guarda en resultados/tiempos/escalabilidad/:
+Se guarda en resultados/tiempos/escalabilidad/ (o en --salida):
     escalabilidad_<clase>.txt                  lo que se imprime: tiempo total, aceleración y comprobación por m
     escalabilidad_<clase>.csv                  configuración, m, N, etapa, media y mediana por frame (ms) y total (s)
     escalabilidad_<clase>_aceleracion.csv      gpu, cpu, m, N, etapa y aceleración
@@ -29,6 +30,7 @@ from matplotlib.lines import Line2D
 from matplotlib.ticker import NullFormatter
 
 from estructuras2d import escalabilidad as es
+from estructuras2d import figuras
 from estructuras2d import matriz as mt
 from estructuras2d import tiempos as tp
 
@@ -229,8 +231,7 @@ def dibujar_total(clase, resumenes, colores, ruta):
                borderaxespad=0.2, handletextpad=0.4)       # debajo del título
     figura.text(0.01, 0.005, f"Tabla: escalabilidad_{clase}.txt.", fontsize=8, color=GRIS)
     figura.tight_layout()
-    figura.savefig(ruta, dpi=150)
-    plt.close(figura)
+    figuras.guardar_figura(figura, ruta)
 
 
 def dibujar_etapas(clase, resumenes, colores, ruta):
@@ -263,8 +264,7 @@ def dibujar_etapas(clase, resumenes, colores, ruta):
                   bbox_to_anchor=(0.01, 0.97))
     figura.suptitle(f"Escalabilidad por etapa ({clase}), mediana por frame", x=0.01, ha="left", fontsize=11)
     figura.tight_layout(rect=(0, 0, 1, 0.92))
-    figura.savefig(ruta, dpi=150)
-    plt.close(figura)
+    figuras.guardar_figura(figura, ruta)
 
 
 def _ultimos_resumenes(resumenes):
@@ -311,8 +311,7 @@ def dibujar_comprobacion(clase, comprobaciones, colores, ruta):
     figura.text(0.01, 0.005, f"Diferencias nulas en {SUELO:.0e}. Si dos configuraciones coinciden, una línea tapa "
                 f"a la otra. Tabla: escalabilidad_{clase}.txt.", fontsize=8, color=GRIS)
     figura.tight_layout()
-    figura.savefig(ruta, dpi=150)
-    plt.close(figura)
+    figuras.guardar_figura(figura, ruta)
 
 
 def main():
@@ -320,10 +319,14 @@ def main():
     argumentos = argparse.ArgumentParser(description="Escalabilidad por mosaico: CPU frente a GPU")
     argumentos.add_argument("--clase", choices=es.CLASES_MOSAICO, default=es.CLASES_MOSAICO[0])
     argumentos.add_argument("--hilos-cpu", type=int, nargs="+", default=[1, 16], help="hilos de las medidas de CPU")
-    argumentos.add_argument("--carpeta", type=Path, default=CARPETA, help="carpeta de las medidas y de la salida")
+    argumentos.add_argument("--carpeta", type=Path, default=CARPETA, help="carpeta de las medidas")
+    argumentos.add_argument("--salida", type=Path, help="carpeta de salida (por defecto, la de las medidas)")
+    argumentos.add_argument("--solo-figuras", action="store_true", help="no guarda las tablas")
     opciones = argumentos.parse_args()
     clase = opciones.clase
     carpeta = opciones.carpeta
+    salida = opciones.salida or carpeta
+    figuras.comprobar_salida(salida)
 
     resumenes, comprobaciones, colores = leer(carpeta, configuraciones(clase, opciones.hilos_cpu))
     cpus = []
@@ -339,14 +342,16 @@ def main():
     acelera = calcular_aceleraciones(resumenes, cpus, gpus)
     resultado = texto(clase, resumenes, acelera, comprobaciones)
     print(resultado)
-    (carpeta / f"escalabilidad_{clase}.txt").write_text(resultado + "\n", encoding="utf-8")
-    _, n_por_m = lista_m(resumenes)
-    mt.guardar_csv(carpeta / f"escalabilidad_{clase}.csv", filas_resumen(resumenes))
-    mt.guardar_csv(carpeta / f"escalabilidad_{clase}_aceleracion.csv", filas_aceleracion(acelera, n_por_m))
-    dibujar_total(clase, resumenes, colores, carpeta / f"escalabilidad_{clase}.png")
-    dibujar_etapas(clase, resumenes, colores, carpeta / f"escalabilidad_{clase}_etapas.png")
-    dibujar_comprobacion(clase, comprobaciones, colores, carpeta / f"escalabilidad_{clase}_comprobacion.png")
-    print(f"\nGuardado en {carpeta}")
+    salida.mkdir(parents=True, exist_ok=True)
+    if not opciones.solo_figuras:
+        (salida / f"escalabilidad_{clase}.txt").write_text(resultado + "\n", encoding="utf-8")
+        _, n_por_m = lista_m(resumenes)
+        mt.guardar_csv(salida / f"escalabilidad_{clase}.csv", filas_resumen(resumenes))
+        mt.guardar_csv(salida / f"escalabilidad_{clase}_aceleracion.csv", filas_aceleracion(acelera, n_por_m))
+    dibujar_total(clase, resumenes, colores, salida / f"escalabilidad_{clase}.png")
+    dibujar_etapas(clase, resumenes, colores, salida / f"escalabilidad_{clase}_etapas.png")
+    dibujar_comprobacion(clase, comprobaciones, colores, salida / f"escalabilidad_{clase}_comprobacion.png")
+    print(f"\nGuardado en {salida}")
 
 
 if __name__ == "__main__":

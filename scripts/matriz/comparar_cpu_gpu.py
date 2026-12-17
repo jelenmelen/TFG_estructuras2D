@@ -9,6 +9,8 @@ Compara la matriz de características de CPU con las de GPU (float64 y float32)
 USO (desde la carpeta raíz, después de gpu_generar_matriz.py y clasificar.py; no necesita la GPU):
     python scripts/matriz/comparar_cpu_gpu.py
     python scripts/matriz/comparar_cpu_gpu.py --sin-clasificacion     solo diferencias y figura (segundos)
+    python scripts/matriz/comparar_cpu_gpu.py --solo-figuras          solo la figura: ni clasifica ni guarda tablas
+    --matriz-cpu, --carpeta-gpu, --predicciones-cpu y --salida: otras rutas
 En el clúster: sbatch slurm/comparar_cpu_gpu.slurm
 
 Se guarda en resultados/matriz/analisis/:
@@ -31,6 +33,7 @@ import numpy as np
 
 from estructuras2d import clasificacion as cl
 from estructuras2d import comparacion as cmp
+from estructuras2d import figuras
 from estructuras2d import matriz as mt
 
 
@@ -119,14 +122,14 @@ def dibujar(diferencias_por_tipo, ruta):
     ejes[-1, 0].set_xticklabels(nombres, rotation=60, ha="right", fontsize=8)
     figura.text(0.01, 0.005, f"Las diferencias nulas se dibujan en {SUELO:.0e}.", fontsize=8, color=GRIS)
     figura.tight_layout()
-    figura.savefig(ruta, dpi=150)
-    plt.close(figura)
+    figuras.guardar_figura(figura, ruta)
 
 
 def main():
     """Compara las matrices, clasifica con las de GPU y guarda tablas, figura y resumen"""
     argumentos = argparse.ArgumentParser(description="Compara la matriz de CPU con las de GPU")
     argumentos.add_argument("--sin-clasificacion", action="store_true", help="solo diferencias y figura")
+    argumentos.add_argument("--solo-figuras", action="store_true", help="solo la figura: ni clasifica ni guarda tablas")
     argumentos.add_argument("--clasificadores", nargs="+", choices=cl.CLASIFICADORES, default=list(cl.CLASIFICADORES),
                             help="clasificadores que se repiten con la matriz de GPU (por defecto, los cuatro)")
     argumentos.add_argument("--matriz-cpu", type=Path, default=RUTA_MATRIZ_CPU)
@@ -134,6 +137,7 @@ def main():
     argumentos.add_argument("--predicciones-cpu", type=Path, default=RUTA_PREDICCIONES_CPU)
     argumentos.add_argument("--salida", type=Path, default=CARPETA_SALIDA)
     opciones = argumentos.parse_args()
+    figuras.comprobar_salida(opciones.salida)
 
     datos_cpu = cl.leer_matriz(opciones.matriz_cpu)
     lineas = []
@@ -166,8 +170,11 @@ def main():
         raise FileNotFoundError(f"No hay ninguna matriz de GPU en {opciones.carpeta_gpu}")
 
     opciones.salida.mkdir(parents=True, exist_ok=True)
-    mt.guardar_csv(opciones.salida / "comparar_cpu_gpu_diferencias.csv", diferencias)
     dibujar(diferencias_por_tipo, opciones.salida / "comparar_cpu_gpu.png")
+    if opciones.solo_figuras:
+        print(f"Figura guardada en {opciones.salida}")
+        return
+    mt.guardar_csv(opciones.salida / "comparar_cpu_gpu_diferencias.csv", diferencias)
 
     if not opciones.sin_clasificacion:
         predicciones_cpu = cmp.leer_predicciones(opciones.predicciones_cpu)

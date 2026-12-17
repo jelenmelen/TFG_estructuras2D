@@ -19,9 +19,11 @@ matplotlib.use("Agg")       # solo se guardan las figuras, no hace falta pantall
 import matplotlib.pyplot as plt
 import numpy as np
 
+from estructuras2d import figuras
 from estructuras2d import matriz as mt
 from estructuras2d import momentos_hu as mh
 from estructuras2d import vecinos as v
+from estructuras2d.figuras import con_coma
 from estructuras2d.lectura import leer_frames
 from estructuras2d.periodicidad import imagen_minima
 
@@ -47,11 +49,6 @@ NOMBRES = {
     "H": "Fase H",
     "SIGMA": r"Fase $\sigma$",
 }
-
-
-def con_coma(numero, formato):
-    """Número con coma decimal, como en la memoria"""
-    return format(numero, formato).replace(".", ",")
 
 
 def parche_central(nombre):
@@ -120,8 +117,7 @@ def figura_por_clase(ruta):
                         rf"$\varphi_1$ = {con_coma(h[0], '.2e')}, $\varphi_2$ = {con_coma(h[1], '.2e')}" "\n"
                         rf"$\varphi_3$ = {con_coma(h[2], '.2e')}", fontsize=9)
         columna += 1
-    fig.savefig(ruta, dpi=150)
-    plt.close(fig)
+    figuras.guardar_figura(fig, ruta)
 
 
 def figura_ventana(ruta):
@@ -146,8 +142,7 @@ def figura_ventana(ruta):
     ejes[1].legend(loc="upper right", fontsize=8)
     fig.suptitle(f"{CLASE_VENTANA}, una partícula: imagen {mh.PIXELES} x {mh.PIXELES} con R = 2,5$\\cdot d_1$ "
                  f"(circunferencia roja; $d_1$ = {con_coma(d1, '.3f')})")
-    fig.savefig(ruta, dpi=150)
-    plt.close(fig)
+    figuras.guardar_figura(fig, ruta)
 
 
 def main():

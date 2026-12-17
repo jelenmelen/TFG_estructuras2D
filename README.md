@@ -74,7 +74,8 @@ python scripts/tiempos/escalabilidad.py           # escalabilidad por mosaico en
 Estos necesitan los resultados de los trabajos de Ladón (la matriz de GPU y los tiempos). Se ejecutan allí, al
 terminar los trabajos, y sus salidas se traen al portátil en `resultados/ladon/`
 ([docs/ENTORNO_LADON.md](docs/ENTORNO_LADON.md#5-traer-los-resultados-al-portátil)). Para repetirlos en local con lo
-traído, se les da la ruta (`--matriz-cpu` y `--carpeta-gpu`, `--cpu-1`, `--cpu-16`, `--gpu-float64`... o `--carpeta`):
+traído, se les da la ruta (`--matriz-cpu` y `--carpeta-gpu`, `--cpu-1`, `--cpu-16`, `--gpu-float64`... o `--carpeta`) y otra
+carpeta de salida con `--salida`, porque en `resultados/ladon/` no se escribe (da error):
 
 ```bash
 python scripts/matriz/comparar_cpu_gpu.py         # matriz de CPU frente a las de GPU (--sin-clasificacion: segundos)
@@ -82,6 +83,11 @@ python scripts/tiempos/comparar_tiempos.py        # tiempos por etapa: CPU con 1
 python scripts/tiempos/comparar_escalabilidad.py  # tiempo frente a N (log–log) y comprobación frente a m = 1
 python scripts/tiempos/comparar_grandes.py        # sistemas reales de 520 000 y 2,1 millones de partículas: tiempos y características
 ```
+
+Todas las figuras van a 300 dpi y con coma decimal (`figuras.py`). Con `--solo-figuras`, los scripts que además guardan tablas solo
+dibujan: a partir de los CSV ya guardados y sin recalcular, salvo `g_r.py`, que no guarda las curvas
+([docs/DECISIONES.md](docs/DECISIONES.md), apartado 12). Las figuras de Ladón se redibujan en el portátil, en
+`resultados/figuras_ladon/` ([docs/ENTORNO_LADON.md](docs/ENTORNO_LADON.md#5-traer-los-resultados-al-portátil)).
 
 En Ladón, la matriz y la clasificación se lanzan desde la raíz del proyecto con `sbatch slurm/cpu_matriz.slurm`.
 Los trabajos de GPU, tiempos y escalabilidad, y el orden en que se lanzan, están en
@@ -114,6 +120,7 @@ TFG_estructuras2D/
 │   ├── prediccion.py                  entrenamiento con HSSS_2D y predicción de HSSS_2D_nuevo
 │   ├── ampliada.py                    conjunto ampliado de características (candidatas para la selección)
 │   ├── seleccion.py                   selectores de scikit-learn y frecuencia de cada columna
+│   ├── figuras.py                     formato común de las figuras (300 dpi y coma decimal)
 │   └── redes.py                       redes perfectas para las pruebas
 ├── tests/
 │   ├── conftest.py                    dónde están los datos
@@ -134,6 +141,7 @@ TFG_estructuras2D/
 │   ├── test_prediccion.py             etiquetas independientes, probabilidades y métricas de la predicción
 │   ├── test_ampliada.py               conjunto ampliado (histograma, percentiles y columnas comunes)
 │   ├── test_seleccion.py              selectores con datos sintéticos
+│   ├── test_figuras.py                formato de las figuras y --solo-figuras
 │   ├── test_gpu_compartidos.py        NumPy frente a CuPy en los módulos compartidos (solo con GPU)
 │   ├── test_gpu_vecinos.py            búsqueda de vecinas en GPU frente a CPU (solo con GPU)
 │   ├── test_gpu_hu.py                 momentos de Hu en GPU frente a CPU (solo con GPU)
@@ -210,6 +218,7 @@ TFG_estructuras2D/
 │   │   ├── escalabilidad/             tablas y figuras de la escalabilidad por mosaico
 │   │   └── grandes/                   sistemas grandes reales (bloque2_grande/ y nvt/)
 │   ├── tiempos_gold5320/              histórico: medidas de CPU en los Gold 5320 (15/12/2026)
+│   ├── figuras_ladon/                 figuras de ladon/ redibujadas en el portátil (las de la memoria)
 │   └── ladon/                         resultados traídos de Ladón (misma estructura, y salidas/ de Slurm)
 ├── pyproject.toml                     configuración del paquete y de pytest
 ├── requirements.txt                   dependencias de la versión en CPU
