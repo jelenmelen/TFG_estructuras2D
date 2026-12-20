@@ -82,6 +82,8 @@ python scripts/matriz/comparar_cpu_gpu.py         # matriz de CPU frente a las d
 python scripts/tiempos/comparar_tiempos.py        # tiempos por etapa: CPU con 1 y 16 núcleos frente a GPU
 python scripts/tiempos/comparar_escalabilidad.py  # tiempo frente a N (log–log) y comprobación frente a m = 1
 python scripts/tiempos/comparar_grandes.py        # sistemas reales de 520 000 y 2,1 millones de partículas: tiempos y características
+python scripts/tiempos/comparar_hilos.py          # bloque 2 en CPU con 1, 2, 4, 8 y 16 núcleos: aceleración, eficiencia y ley de Amdahl
+python scripts/tiempos/energia.py                 # energía por configuración: GPU medida y CPU estimada con el TDP
 ```
 
 Todas las figuras van a 300 dpi y con coma decimal (`figuras.py`). Con `--solo-figuras`, los scripts que además guardan tablas solo
@@ -135,6 +137,8 @@ TFG_estructuras2D/
 │   ├── test_tiempos.py                tiempos por etapa y aceleraciones
 │   ├── test_escalabilidad.py          mosaico y medidas de escalabilidad
 │   ├── test_grandes.py                sistemas grandes: frame 0, tiempos, características y --lote
+│   ├── test_comparar_hilos.py         escalado fuerte y ajuste de la ley de Amdahl
+│   ├── test_energia.py                integral de la potencia y energía por configuración
 │   ├── test_distribucion_radial.py    g(r) y comparación de criterios
 │   ├── test_transformadores.py        transformadores
 │   ├── test_clasificacion.py          validación por series y métricas
@@ -175,7 +179,9 @@ TFG_estructuras2D/
 │   │   ├── escalabilidad.py           escalabilidad por mosaico en CPU
 │   │   ├── gpu_escalabilidad.py       escalabilidad por mosaico en GPU
 │   │   ├── comparar_escalabilidad.py  tiempo frente a N (log–log) y comprobación frente a m = 1
-│   │   └── comparar_grandes.py        sistemas grandes reales: tiempos y, en el bloque 2, características frente al origen
+│   │   ├── comparar_grandes.py        sistemas grandes reales: tiempos y, en el bloque 2, características frente al origen
+│   │   ├── comparar_hilos.py          escalado fuerte de la CPU (1 a 16 núcleos) y ley de Amdahl
+│   │   └── energia.py                 energía por configuración en GPU (medida) y en CPU (estimación)
 │   └── entorno/
 │       └── comprobar_entorno_gpu.py   comprueba el entorno de GPU (CuPy, matmul y RawKernel)
 ├── slurm/
@@ -189,8 +195,9 @@ TFG_estructuras2D/
 │   ├── cpu_tiempos.slurm              tiempos de la matriz en CPU (1 o 16 núcleos)
 │   ├── cpu_escalabilidad.slurm        escalabilidad por mosaico en CPU (1 o 16 núcleos)
 │   ├── gpu_escalabilidad.slurm        escalabilidad por mosaico en GPU, float64 y float32
-│   ├── cpu_grandes.slurm              sistemas grandes reales en CPU (1 o 16 núcleos)
+│   ├── cpu_grandes.slurm              sistemas grandes reales en CPU (de 1 a 16 núcleos)
 │   ├── gpu_grandes.slurm              sistemas grandes reales en GPU, float64 y float32
+│   ├── gpu_energia.slurm              potencia de la GPU en reposo y durante el cálculo
 │   └── salidas/                       salidas de los trabajos (no se suben al repositorio)
 ├── docs/
 │   ├── DECISIONES.md                  decisiones de diseño y su justificación
@@ -216,7 +223,8 @@ TFG_estructuras2D/
 │   │   ├── cpu_hilos_16/              matriz con 16 núcleos
 │   │   ├── gpu_matriz/                matriz en GPU repetida para los tiempos
 │   │   ├── escalabilidad/             tablas y figuras de la escalabilidad por mosaico
-│   │   └── grandes/                   sistemas grandes reales (bloque2_grande/ y nvt/)
+│   │   ├── energia/                   potencia de la GPU y energía por configuración
+│   │   └── grandes/                   sistemas grandes reales (bloque2_grande/, con hilos/, y nvt/)
 │   ├── tiempos_gold5320/              histórico: medidas de CPU en los Gold 5320 (15/12/2026)
 │   ├── figuras_ladon/                 figuras de ladon/ redibujadas en el portátil (las de la memoria)
 │   └── ladon/                         resultados traídos de Ladón (misma estructura, y salidas/ de Slurm)
@@ -248,3 +256,5 @@ explicaciones están en [docs/DECISIONES.md](docs/DECISIONES.md), apartados 4, 6
 - [x] Predicción de los bloques 1 y 3 en Ladón (17/12/2026)
 - [x] Tiempos con sistemas grandes reales (programados)
 - [x] Medidas de CPU y de GPU en nodos idénticos (Gold 6548Y+) y sistemas grandes en Ladón (17/12/2026)
+- [x] Escalado fuerte de la CPU y energía de la GPU (programados)
+- [ ] Escalado fuerte de la CPU y energía de la GPU en Ladón

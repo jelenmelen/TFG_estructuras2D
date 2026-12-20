@@ -88,8 +88,9 @@ Se lanzan desde la raíz del proyecto (`~/TFG_estructuras2D`). La salida de cada
 | `cpu_tiempos.slurm`           | Tiempos de la matriz en CPU con 1 o 16 núcleos y comprobación de la matriz | `gpu_v4_short`, sin GPU |
 | `cpu_escalabilidad.slurm`     | Escalabilidad por mosaico en CPU con 1 o 16 núcleos                        | `gpu_v4_short`, sin GPU |
 | `gpu_escalabilidad.slurm`     | Escalabilidad por mosaico en GPU, float64 y float32                        | `gpu_v4_short`   |
-| `cpu_grandes.slurm`           | Sistemas grandes reales en CPU con 1 o 16 núcleos                          | `gpu_v4_short`, sin GPU |
+| `cpu_grandes.slurm`           | Sistemas grandes reales en CPU, de 1 a 16 núcleos                          | `gpu_v4_short`, sin GPU |
 | `gpu_grandes.slurm`           | Sistemas grandes reales en GPU, float64 y float32                          | `gpu_v4_short`   |
+| `gpu_energia.slurm`           | Potencia de la GPU en reposo y durante el cálculo (bloque 2 y conjunto original) | `gpu_v4_short` |
 | `cpu_prediccion.slurm`        | Matriz de un bloque de `HSSS_2D_nuevo` en CPU y predicción                 | `ladon_v4_short` |
 | `gpu_prediccion.slurm`        | La misma matriz en GPU, float64 y float32, y comparación con la de CPU     | `gpu_v4_short`   |
 
@@ -196,6 +197,24 @@ bloque 2 en CPU: 3544 s de cálculo con 1 núcleo y 3184 s con 16, sin la lectur
 (`resultados/ladon/tiempos/grandes/bloque2_grande/cpu_hilos_1/matriz_resumen.txt` y `cpu_hilos_16/matriz_resumen.txt`). Los de
 `gpu_escalabilidad` duraron 17 y 16 s (`resultados/ladon/salidas/sacct_gpu_escalabilidad.txt`).
 
+Escalado fuerte de la CPU y energía de la GPU (DECISIONES.md, apartado 13). Los de CPU van encadenados, para que no compitan
+entre ellos, y en ladon28, donde se midieron 1 y 16 núcleos; el de GPU va en ladon27, como las demás medidas de GPU:
+
+```bash
+# 1. CPU: bloque 2 con 2, 4 y 8 núcleos (las de 1 y 16 ya están)
+J=$(sbatch --parsable --nodelist=ladon28 --cpus-per-task=2 slurm/cpu_grandes.slurm)
+J=$(sbatch --parsable --nodelist=ladon28 --cpus-per-task=4 --dependency=afterany:$J slurm/cpu_grandes.slurm)
+J=$(sbatch --parsable --nodelist=ladon28 --cpus-per-task=8 --dependency=afterany:$J slurm/cpu_grandes.slurm)
+# 2. GPU: en otro nodo, así que no hace falta que espere a los de CPU
+sbatch --nodelist=ladon27 slurm/gpu_energia.slurm
+# 3. Cuando terminen (todos COMPLETED en sacct), en el nodo de entrada y con conda cargado (segundos):
+python scripts/tiempos/comparar_hilos.py
+python scripts/tiempos/energia.py
+```
+
+Tiempo estimado, sin la cola: unos 55 minutos cada uno de los de CPU (calculado con los totales de 1 y 16 núcleos) y entre 5 y 7
+el de GPU. Salidas: `resultados/tiempos/grandes/bloque2_grande/` (`cpu_hilos_N/` y `hilos/`) y `resultados/tiempos/energia/`.
+
 Figuras de la predicción de los bloques 1 y 3 con el redondeo corregido (17/12/2026). Solo se repite `predecir.py` con las
 matrices que ya hay en `resultados/matriz/nuevo/<bloque>/cpu/`; no se usa `cpu_prediccion.slurm`, porque las recalcularía
 y la comparación CPU–GPU documentada es con esas matrices. Cada bloque va en el modelo de CPU en el que se predijo (el 1,
@@ -301,6 +320,10 @@ for C in SIGMA FLUIDO; do
 done
 python scripts/tiempos/comparar_grandes.py --solo-figuras --carpeta $L/tiempos/grandes \
     --mosaico $L/tiempos/escalabilidad --salida $F/tiempos/grandes
+python scripts/tiempos/comparar_hilos.py --solo-figuras --carpeta $L/tiempos/grandes/bloque2_grande \
+    --salida $F/tiempos/grandes/bloque2_grande/hilos
+python scripts/tiempos/energia.py --solo-figuras --carpeta $L/tiempos/energia --tiempos $L/tiempos \
+    --salida $F/tiempos/energia
 python scripts/matriz/comparar_cpu_gpu.py --solo-figuras --matriz-cpu $L/matriz/cpu/matriz.csv \
     --carpeta-gpu $L/matriz/gpu --salida $F/matriz/analisis
 for B in bloque1_prueba bloque3_fusion; do

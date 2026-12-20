@@ -1045,3 +1045,40 @@ formato, solo cambian las marcas enteras de algunos ejes («1» pasa a «1,0», 
 
 **g_r.csv** (resultados/validacion/) es del 30/11/2026, anterior a agrupar HEX-p40 con HEX-p60 (decisión 8). Al repetir g_r.py solo
 cambia la serie de esas 9 filas; los números y g_r.txt salen idénticos.
+
+## 13. Escalado fuerte de la CPU y energía de la GPU (20/12/2026)
+
+Origen: carta del cotutor del 20/12/2026 (revisión de la memoria, sección 3). Código: scripts/tiempos/comparar_hilos.py,
+scripts/tiempos/energia.py y slurm/gpu_energia.slurm. El código de cálculo no cambia.
+
+**Escalado fuerte.** El bloque 2 entero con 1, 2, 4, 8 y 16 núcleos, con slurm/cpu_grandes.slurm sin cambios.
+- La carta propone unos pocos frames de un fichero. Se usa el bloque entero para aprovechar las medidas de 1 y 16 núcleos del
+  17/12/2026 (apartado 11) y que todas sean iguales: mismos frames, mismo lote y mismo nodo (ladon28).
+- Mediana por frame de los frames 1 a 10, sin la lectura: S(p) = T1/Tp y E(p) = S(p)/p, en el total y por etapa.
+- Ley de Amdahl, S(p) = 1/(f + (1 − f)/p), ajustada por mínimos cuadrados a la aceleración del total. La incertidumbre de f es
+  el error típico del ajuste. Solo entran los p > 1: S(1) = 1 por definición y contarlo bajaría el error sin dar información.
+
+**Energía de la GPU (medida).** nvidia-smi lee la potencia de la tarjeta cada 100 ms y se integra por trapecios entre el inicio y
+el fin de cada cálculo.
+- 60 s en reposo antes de calcular, para separar la energía por encima del reposo.
+- Ventanas largas, como pide la carta: el bloque 2 entero en float64 y en float32, y el conjunto original 5 veces en cada una.
+- Energía por configuración (J) y configuraciones por kWh, entre todos los frames calculados (231 y 5 × 1133, con el frame 0).
+- La ventana es el proceso entero: arranque, compilación de los kernels, lectura, cálculo y escritura. Separar el cálculo
+  obligaría a cambiar los scripts de cálculo. La tabla da también los segundos de cálculo y de lectura.
+
+**Energía de la CPU (estimación).** Los contadores del procesador (RAPL) solo los lee el administrador. Se estima con el TDP del
+Gold 6548Y+, 250 W por procesador de 32 núcleos, proporcional a los núcleos usados (7,8 W con 1 y 125 W con 16), por el tiempo
+de cálculo y lectura ya medido del bloque 2 y del conjunto original. Se presenta como estimación y cota superior, como pide la
+carta, y así queda escrito en la tabla y en la figura.
+
+**Limitaciones:**
+- Con 1 núcleo, que la estimación de la CPU sea una cota superior es discutible: un núcleo solo, con turbo, y la parte común del
+  procesador (caché L3 y controladores de memoria) pueden gastar más que 1/32 del TDP. No está medido.
+- nvidia-smi mide solo la tarjeta: no cuenta la CPU que la acompaña. El TDP tampoco cuenta la memoria RAM.
+- Las bases no son idénticas: la ventana de la GPU incluye el arranque del proceso y la de la CPU no, porque no está medido. Pesa
+  más en el conjunto original, con unos 5 s de cálculo por lanzamiento, y perjudica a la GPU.
+- En las GPU recientes, power.draw es, según la documentación de nvidia-smi, la media del último segundo. Las ventanas cortas
+  salen suavizadas.
+- Con el límite de 16 CPU no se reserva el nodo entero: otros trabajos pueden meter ruido en los tiempos.
+
+**Resultados:** pendientes de lanzar en Ladón.
