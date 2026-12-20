@@ -236,10 +236,10 @@ TFG_estructuras2D/
 
 ## Resultados
 
-Los resultados (clasificación por series, predicción de `HSSS_2D_nuevo` y tiempos) se generan con los scripts de
-[Uso](#uso) en `resultados/`, que no se sube al repositorio. Los tiempos se midieron en Ladón con el mismo hardware para CPU y
-GPU (CPU en ladon28 y GPU en ladon27, Xeon Gold 6548Y+ y RTX PRO 4500 Blackwell). Los valores, su fichero de origen y las
-explicaciones están en [docs/DECISIONES.md](docs/DECISIONES.md), apartados 4, 6 y 8 a 11.
+Los resultados (clasificación por series, predicción de `HSSS_2D_nuevo`, tiempos y energía) se generan con los scripts de
+[Uso](#uso) en `resultados/`, que no se sube al repositorio. Los tiempos y la energía de la GPU se midieron en Ladón con el mismo
+hardware para CPU y GPU (CPU en ladon28 y GPU en ladon27, Xeon Gold 6548Y+ y RTX PRO 4500 Blackwell). Los valores, su fichero de
+origen y las explicaciones están en [docs/DECISIONES.md](docs/DECISIONES.md), apartados 4, 6, 8 a 11 y 13.
 
 ## Estado
 
