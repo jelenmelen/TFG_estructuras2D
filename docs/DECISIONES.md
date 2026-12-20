@@ -1081,4 +1081,39 @@ carta, y así queda escrito en la tabla y en la figura.
   salen suavizadas.
 - Con el límite de 16 CPU no se reserva el nodo entero: otros trabajos pueden meter ruido en los tiempos.
 
-**Resultados:** pendientes de lanzar en Ladón.
+**Resultados** (resultados/tiempos/grandes/bloque2_grande/hilos/comparar_hilos.txt y resultados/tiempos/energia/energia.txt):
+
+Escalado fuerte, bloque 2 en ladon28, mediana por frame del total (sin la lectura):
+
+| Núcleos p | Total (ms) | S(p)  | E(p)  |
+| --------- | ---------- | ----- | ----- |
+| 1         | 15312      | 1,000 | 1,000 |
+| 2         | 14465      | 1,059 | 0,529 |
+| 4         | 13973      | 1,096 | 0,274 |
+| 8         | 13602      | 1,126 | 0,141 |
+| 16        | 13728      | 1,115 | 0,070 |
+
+- Ley de Amdahl (4 puntos, p > 1): f = 0,883 ± 0,004 y aceleración máxima 1/f = 1,133.
+- Con 16 núcleos solo aceleran las etapas con consultas a cKDTree en varios hilos: d1, 4,22; vecinas de psi, 1,48; vecinas del
+  parche, 1,27. Las demás se quedan en torno a 1, y las imágenes del parche (unos 6,9 s de los 13,7 s por frame) no cambian.
+- De 8 a 16 núcleos el total no mejora (1,126 y 1,115).
+
+Energía. La medida válida es la del trabajo 109861 (20/12/2026, ladon27). Potencia de la GPU en reposo: 8,0 W.
+
+| Conjunto | Configuración  | Origen     | J/configuración | Configuraciones/kWh |
+| -------- | -------------- | ---------- | --------------- | ------------------- |
+| Bloque 2 | CPU 1 núcleo   | estimación | 120,66          | 29 836              |
+| Bloque 2 | CPU 16 núcleos | estimación | 1726,76         | 2 085               |
+| Bloque 2 | GPU float64    | medida     | 40,685          | 88 485              |
+| Bloque 2 | GPU float32    | medida     | 19,156          | 187 933             |
+| Original | CPU 1 núcleo   | estimación | 0,441           | 8 160 590           |
+| Original | CPU 16 núcleos | estimación | 7,348           | 489 912             |
+| Original | GPU float64    | medida     | 0,372           | 9 686 462           |
+| Original | GPU float32    | medida     | 0,292           | 12 346 361          |
+
+- Energía total por configuración; por encima del reposo, la GPU da 38,529 y 18,175 J en el bloque 2 y 0,323 y 0,247 J en el
+  original (float64 y float32).
+- En el bloque 2 la GPU gasta menos por configuración que la estimación de la CPU con 1 núcleo: unas 3 veces menos en float64 y
+  unas 6 en float32. Con 16 núcleos la CPU gasta unas 14 veces más que con 1 para ir 1,12 veces más rápido.
+- En el conjunto original las cifras de la GPU y de la CPU con 1 núcleo son del mismo orden (0,37 y 0,29 J frente a 0,44 J), con
+  el arranque del proceso incluido solo en la GPU y la reserva de la cota superior con 1 núcleo.

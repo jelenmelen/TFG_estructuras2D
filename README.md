@@ -257,4 +257,4 @@ explicaciones están en [docs/DECISIONES.md](docs/DECISIONES.md), apartados 4, 6
 - [x] Tiempos con sistemas grandes reales (programados)
 - [x] Medidas de CPU y de GPU en nodos idénticos (Gold 6548Y+) y sistemas grandes en Ladón (17/12/2026)
 - [x] Escalado fuerte de la CPU y energía de la GPU (programados)
-- [ ] Escalado fuerte de la CPU y energía de la GPU en Ladón
+- [x] Escalado fuerte de la CPU y energía de la GPU en Ladón (20/12/2026)
