@@ -209,7 +209,18 @@ J=$(sbatch --parsable --nodelist=ladon28 --cpus-per-task=8 --dependency=afterany
 sbatch --nodelist=ladon27 slurm/gpu_energia.slurm
 # 3. Cuando terminen (todos COMPLETED en sacct), en el nodo de entrada y con conda cargado (segundos):
 python scripts/tiempos/comparar_hilos.py
-python scripts/tiempos/energia.py
+python scripts/tiempos/energia.py      # sin --sacct, solo la GPU (con el método antiguo de la CPU se hizo así el 20/12/2026)
+```
+
+Energía de la CPU con los núcleos ocupados de media (22/12/2026, carta del 21/12/2026; DECISIONES.md, apartado 13). Se guarda la
+salida de sacct de los trabajos de CPU que midieron los tiempos (solo las columnas de abajo, sin el usuario) en
+`resultados/ladon/salidas/sacct_cpu_energia.txt` y se calcula en el portátil, en `resultados/figuras_ladon/tiempos/energia/`:
+
+```bash
+sacct -X -j 109586,109591,109590,109595,109820,109821,109822 -o JobID,JobName%20,Elapsed,TotalCPU,AllocCPUS,NodeList   # %20: sin JobName cortado
+L=resultados/ladon; F=resultados/figuras_ladon
+python scripts/tiempos/energia.py --carpeta $L/tiempos/energia --tiempos $L/tiempos \
+    --sacct $L/salidas/sacct_cpu_energia.txt --salida $F/tiempos/energia
 ```
 
 Tiempo estimado, sin la cola: unos 55 minutos cada uno de los de CPU (calculado con los totales de 1 y 16 núcleos) y entre 5 y 7
@@ -323,7 +334,7 @@ python scripts/tiempos/comparar_grandes.py --solo-figuras --carpeta $L/tiempos/g
 python scripts/tiempos/comparar_hilos.py --solo-figuras --carpeta $L/tiempos/grandes/bloque2_grande \
     --salida $F/tiempos/grandes/bloque2_grande/hilos
 python scripts/tiempos/energia.py --solo-figuras --carpeta $L/tiempos/energia --tiempos $L/tiempos \
-    --salida $F/tiempos/energia
+    --sacct $L/salidas/sacct_cpu_energia.txt --salida $F/tiempos/energia
 python scripts/matriz/comparar_cpu_gpu.py --solo-figuras --matriz-cpu $L/matriz/cpu/matriz.csv \
     --carpeta-gpu $L/matriz/gpu --salida $F/matriz/analisis
 for B in bloque1_prueba bloque3_fusion; do

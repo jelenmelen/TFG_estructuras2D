@@ -83,7 +83,7 @@ python scripts/tiempos/comparar_tiempos.py        # tiempos por etapa: CPU con 1
 python scripts/tiempos/comparar_escalabilidad.py  # tiempo frente a N (log–log) y comprobación frente a m = 1
 python scripts/tiempos/comparar_grandes.py        # sistemas reales de 520 000 y 2,1 millones de partículas: tiempos y características
 python scripts/tiempos/comparar_hilos.py          # bloque 2 en CPU con 1, 2, 4, 8 y 16 núcleos: aceleración, eficiencia y ley de Amdahl
-python scripts/tiempos/energia.py                 # energía por configuración: GPU medida y CPU estimada con el TDP
+python scripts/tiempos/energia.py --sacct <fichero>   # energía por configuración: GPU medida y CPU estimada (TDP y núcleos ocupados)
 ```
 
 Todas las figuras van a 300 dpi y con coma decimal (`figuras.py`). Con `--solo-figuras`, los scripts que además guardan tablas solo

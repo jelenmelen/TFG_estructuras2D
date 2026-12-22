@@ -4,14 +4,18 @@ Energía por configuración: medida en la GPU y estimada en la CPU
 GPU: potencia de la tarjeta leída con nvidia-smi cada 100 ms (slurm/gpu_energia.slurm) e integrada por trapecios entre el
 inicio y el fin de cada cálculo. La ventana es el proceso entero: arranque, compilación de los kernels, lectura, cálculo y
 escritura. Las repeticiones de un mismo cálculo se suman.
-CPU: ESTIMACIÓN con el TDP del Xeon Gold 6548Y+ (250 W por procesador de 32 núcleos), proporcional a los núcleos usados,
-por el tiempo ya medido de cálculo y lectura. Se presenta como cota superior (DECISIONES, apartado 13, con sus reservas).
+CPU: ESTIMACIÓN con el TDP del Xeon Gold 6548Y+ (250 W por procesador de 32 núcleos), proporcional a los núcleos
+ocupados de media (TotalCPU/Elapsed de sacct, no los asignados), por el tiempo ya medido de cálculo y lectura. Es una
+estimación, no una medida (DECISIONES, apartado 13, con sus reservas).
 
 USO (desde la carpeta raíz, después de slurm/gpu_energia.slurm):
-    python scripts/tiempos/energia.py [--carpeta resultados/tiempos/energia] [--tiempos resultados/tiempos]
+    python scripts/tiempos/energia.py --sacct sacct_cpu_energia.txt [--carpeta resultados/tiempos/energia]
+                                      [--tiempos resultados/tiempos]
+    --sacct: salida de sacct con JobName, Elapsed, TotalCPU y AllocCPUS de los trabajos de CPU (cpu_tiempos para el
+             conjunto original y cpu_grandes para el bloque 2); sin ella, se avisa y no hay filas de la CPU
     --tiempos: carpeta con los tiempos de CPU (cpu_hilos_N/ y grandes/bloque2_grande/cpu_hilos_N/)
     --salida: otra carpeta de salida; --solo-figuras: solo la figura, sin tablas
-Si falta algún tiempo de CPU, se avisa y se sigue con lo demás.
+Si falta algún tiempo de CPU o su trabajo en el sacct, se avisa y se sigue con lo demás.
 
 Lee de --carpeta:
     gpu_potencia.csv    hora local y potencia (W), sin cabecera
@@ -32,6 +36,7 @@ from pathlib import Path
 import matplotlib
 matplotlib.use("Agg")       # solo se guardan las figuras, no hace falta pantalla
 import matplotlib.pyplot as plt
+from matplotlib.ticker import FuncFormatter, LogLocator, NullFormatter
 import numpy as np
 
 from estructuras2d import figuras
@@ -50,11 +55,11 @@ HUECO_MAXIMO = 1.0          # s entre dos muestras de potencia; con más se avis
 
 REPOSO = "reposo"
 MEDIDA = "medida"
-ESTIMACION = "estimación (cota superior)"
-# conjunto : (nombre en la figura, tiempos de CPU dentro de --tiempos)
+ESTIMACION = "estimación"
+# conjunto : (nombre en la figura, tiempos de CPU dentro de --tiempos, JobName de su trabajo en el sacct)
 CONJUNTOS = {
-    "bloque2_grande": ("Bloque 2 (unas 520 000 partículas)", "grandes/bloque2_grande"),
-    "original": ("Conjunto original (unas 2000 partículas)", "."),
+    "bloque2_grande": ("Bloque 2 (unas 520 000 partículas)", "grandes/bloque2_grande", "cpu_grandes"),
+    "original": ("Conjunto original (unas 2000 partículas)", ".", "cpu_tiempos"),
 }
 NUCLEOS_CPU = (1, 16)
 COLORES = {
@@ -97,9 +102,35 @@ def por_configuracion(energia, n):
     return julios, JULIOS_KWH / julios
 
 
-def potencia_cpu(nucleos):
-    """Potencia estimada de la CPU (W): la parte del TDP que corresponde a los núcleos usados"""
-    return TDP * nucleos / NUCLEOS_PROCESADOR
+def potencia_cpu(ocupados):
+    """Potencia estimada de la CPU (W): la parte del TDP que corresponde a los núcleos ocupados de media"""
+    return TDP * ocupados / NUCLEOS_PROCESADOR
+
+
+def segundos_sacct(texto):
+    """Tiempo de sacct en segundos: MM:SS.mmm, HH:MM:SS o D-HH:MM:SS (TotalCPU y Elapsed)"""
+    dias = "0"
+    resto = texto.strip()
+    if "-" in resto:
+        dias, resto = resto.split("-", 1)
+    partes = resto.split(":")
+    if len(partes) == 2:
+        horas = "0"
+        minutos, segundos = partes
+    elif len(partes) == 3:
+        horas, minutos, segundos = partes
+    else:
+        raise ValueError(f"Tiempo de sacct no válido: {texto!r}")
+    try:
+        dias = int(dias)
+        horas = int(horas)
+        minutos = int(minutos)
+        segundos = float(segundos)
+    except ValueError:
+        raise ValueError(f"Tiempo de sacct no válido: {texto!r}") from None
+    if minutos >= 60 or segundos >= 60:
+        raise ValueError(f"Tiempo de sacct no válido: {texto!r}")
+    return ((dias * 24 + horas) * 60 + minutos) * 60 + segundos
 
 
 # ---------------------------------------------------------------------------------------
@@ -137,6 +168,30 @@ def leer_potencia(ruta, desfase):
     potencia = np.array(potencia)
     orden = np.argsort(t, kind="stable")
     return t[orden], potencia[orden]
+
+
+def leer_sacct(ruta):
+    """Núcleos ocupados de media (TotalCPU/Elapsed) de cada trabajo: {(JobName, AllocCPUS): núcleos}
+        La primera línea es la cabecera; las de guiones se saltan. Error si un trabajo se repite"""
+    lineas = ruta.read_text(encoding="utf-8").strip().split("\n")
+    cabecera = lineas[0].split()
+    nombre = cabecera.index("JobName")
+    elapsed = cabecera.index("Elapsed")
+    total_cpu = cabecera.index("TotalCPU")
+    asignados = cabecera.index("AllocCPUS")
+    ocupados = {}
+    for linea in lineas[1:]:
+        campos = linea.split()
+        if len(campos) == 0 or campos[0].startswith("---"):
+            continue
+        clave = (campos[nombre], int(campos[asignados]))
+        if clave in ocupados:
+            raise ValueError(f"En {ruta} hay dos trabajos {clave[0]} con {clave[1]} núcleos: deja solo uno")
+        duracion = segundos_sacct(campos[elapsed])
+        if duracion <= 0:
+            raise ValueError(f"En {ruta}, el trabajo {clave[0]} con {clave[1]} núcleos tiene Elapsed = 0")
+        ocupados[clave] = segundos_sacct(campos[total_cpu]) / duracion
+    return ocupados
 
 
 def leer_calculo(ruta_tiempos, ruta_parametros):
@@ -189,6 +244,8 @@ def filas_gpu(carpeta):
             "configuracion": f"GPU {tipo}",
             "origen": MEDIDA,
             "lanzamientos": suma["lanzamientos"],
+            "nucleos_asignados": "",
+            "nucleos_ocupados": "",
             "configuraciones": suma["n"],
             "segundos": suma["segundos"],
             "segundos_calculo": suma["calculo"],
@@ -204,8 +261,9 @@ def filas_gpu(carpeta):
     return filas
 
 
-def filas_cpu(carpeta_tiempos):
-    """Una fila por conjunto y número de núcleos: estimación con el TDP. El reposo no se conoce (vacío)"""
+def filas_cpu(carpeta_tiempos, ocupados):
+    """Una fila por conjunto y número de núcleos: estimación con el TDP y los núcleos ocupados de media
+        ocupados: el diccionario de leer_sacct. El reposo no se conoce (vacío)"""
     filas = []
     for conjunto in CONJUNTOS:
         for nucleos in NUCLEOS_CPU:
@@ -213,24 +271,32 @@ def filas_cpu(carpeta_tiempos):
             if not (carpeta / "matriz_tiempos.csv").exists():
                 print(f"Aviso: no existe {carpeta / 'matriz_tiempos.csv'}; se sigue sin esa estimación")
                 continue
+            trabajo = (CONJUNTOS[conjunto][2], nucleos)
+            if trabajo not in ocupados:
+                print(f"Aviso: no está el trabajo {trabajo[0]} con {nucleos} núcleos en el sacct; se sigue sin esa "
+                      "estimación")
+                continue
             n, calculo, lectura = leer_calculo(carpeta / "matriz_tiempos.csv", carpeta / "matriz_parametros.json")
             nombre = "CPU 1 núcleo"
             if nucleos > 1:
                 nombre = f"CPU {nucleos} núcleos"
             segundos = calculo + lectura
-            energia = potencia_cpu(nucleos) * segundos
+            potencia = potencia_cpu(ocupados[trabajo])
+            energia = potencia * segundos
             julios, por_kwh = por_configuracion(energia, n)
             filas.append({
                 "conjunto": conjunto,
                 "configuracion": nombre,
                 "origen": ESTIMACION,
                 "lanzamientos": 1,
+                "nucleos_asignados": nucleos,
+                "nucleos_ocupados": ocupados[trabajo],
                 "configuraciones": n,
                 "segundos": segundos,
                 "segundos_calculo": calculo,
                 "segundos_lectura": lectura,
                 "potencia_reposo_w": "",
-                "potencia_media_w": potencia_cpu(nucleos),
+                "potencia_media_w": potencia,
                 "energia_j": energia,
                 "energia_sobre_reposo_j": "",
                 "j_por_configuracion": julios,
@@ -244,6 +310,7 @@ def texto_energia(filas):
     """Texto de energia.txt: una tabla por conjunto y las notas"""
     # campo : (cabecera, ancho, formato)
     columnas = {
+        "nucleos_ocupados": ("ocupados", 8, ".2f"),
         "configuraciones": ("config.", 8, "d"),
         "segundos": ("tiempo (s)", 10, ".1f"),
         "segundos_calculo": ("cálculo (s)", 11, ".1f"),
@@ -278,10 +345,10 @@ def texto_energia(filas):
         "",
         "GPU: medida con nvidia-smi (solo la tarjeta). El tiempo es el del proceso entero: arranque, compilación de los",
         "  kernels, lectura, cálculo y escritura, sumando los lanzamientos. Config./kWh, con la energía total.",
-        f"CPU: ESTIMACIÓN y cota superior, no una medida: {TDP:.0f} W (TDP) por procesador de {NUCLEOS_PROCESADOR} núcleos, "
-        "proporcional",
-        "  a los núcleos usados, por el tiempo de cálculo y lectura (sin el arranque). Con 1 núcleo, que sea cota superior",
-        "  es discutible: con turbo y la parte común del procesador puede gastar más que su parte del TDP.",
+        f"CPU: ESTIMACIÓN, no una medida: {TDP:.0f} W (TDP) por procesador de {NUCLEOS_PROCESADOR} núcleos, proporcional",
+        "  a los núcleos ocupados de media (ocupados = TotalCPU/Elapsed de sacct, de todo el trabajo; no los asignados),",
+        "  por el tiempo de cálculo y lectura (sin el arranque). Con 1 núcleo puede quedarse corta: con turbo y la parte",
+        "  común del procesador puede gastar más que su parte del TDP.",
     ]
     return "\n".join(lineas)
 
@@ -289,6 +356,11 @@ def texto_energia(filas):
 # ---------------------------------------------------------------------------------------
 #   FIGURA
 # ---------------------------------------------------------------------------------------
+def _numero_eje(x, pos):
+    """Número de una marca del eje logarítmico, sin potencias de 10 y con coma (0,3, 20, 300)"""
+    return figuras.con_coma(x, "g")
+
+
 def dibujar(filas, ruta):
     """Energía por configuración: un panel por conjunto, en escala logarítmica. Huecos, los estimados"""
     nombres = list(COLORES)
@@ -307,6 +379,10 @@ def dibujar(filas, ruta):
             eje.annotate(figuras.con_coma(julios, ".3g" if julios < 100 else ".0f"), (julios, y), xytext=(0, 9),
                          textcoords="offset points", ha="center", fontsize=9, color=GRIS)
         eje.set_xscale("log")
+        # marcas en 1, 2, 3 y 5 de cada década: con un rango de menos de una década, las menores se solapaban
+        eje.xaxis.set_major_locator(LogLocator(subs=(1, 2, 3, 5)))
+        eje.xaxis.set_major_formatter(FuncFormatter(_numero_eje))
+        eje.xaxis.set_minor_formatter(NullFormatter())
         eje.margins(x=0.15)
         eje.set_title(CONJUNTOS[conjunto][0], loc="left", fontsize=10)
         eje.set_xlabel("energía por configuración (J)", color=GRIS)
@@ -317,8 +393,8 @@ def dibujar(filas, ruta):
         eje.tick_params(colors=GRIS)
     ejes[0].set_yticks(range(len(nombres)), nombres)
     ejes[0].set_ylim(len(nombres) - 0.5, -0.7)      # la CPU arriba
-    figura.text(0.01, 0.01, "Relleno: medido (nvidia-smi). Hueco: estimación con el TDP, cota superior.", fontsize=8,
-                color=GRIS)
+    nota = "Relleno: medido (nvidia-smi). Hueco: estimación con el TDP y los núcleos ocupados de media (sacct)."
+    figura.text(0.01, 0.01, nota, fontsize=8, color=GRIS)
     figura.tight_layout(rect=(0, 0.05, 1, 1))
     figuras.guardar_figura(figura, ruta)
 
@@ -328,6 +404,7 @@ def main():
     argumentos = argparse.ArgumentParser(description="Energía por configuración: GPU medida y CPU estimada")
     argumentos.add_argument("--carpeta", type=Path, default=CARPETA, help="medidas de slurm/gpu_energia.slurm")
     argumentos.add_argument("--tiempos", type=Path, default=CARPETA_TIEMPOS, help="carpeta de los tiempos de CPU")
+    argumentos.add_argument("--sacct", type=Path, help="salida de sacct de los trabajos de CPU (sin ella, no hay CPU)")
     argumentos.add_argument("--salida", type=Path, help="carpeta de salida (por defecto, --carpeta)")
     argumentos.add_argument("--solo-figuras", action="store_true", help="solo la figura")
     opciones = argumentos.parse_args()
@@ -336,7 +413,14 @@ def main():
     if not (opciones.carpeta / "marcas.csv").exists():
         raise SystemExit(f"No hay medidas de energía en {opciones.carpeta}")
 
-    filas = filas_cpu(opciones.tiempos) + filas_gpu(opciones.carpeta)
+    filas = []
+    if opciones.sacct is None:
+        print("Aviso: sin el fichero de sacct (--sacct) no se estima la energía de la CPU; solo la GPU")
+    elif not opciones.sacct.exists():
+        print(f"Aviso: no existe {opciones.sacct}; no se estima la energía de la CPU, solo la GPU")
+    else:
+        filas = filas_cpu(opciones.tiempos, leer_sacct(opciones.sacct))
+    filas += filas_gpu(opciones.carpeta)
     salida.mkdir(parents=True, exist_ok=True)
     dibujar(filas, salida / "energia.png")
     if opciones.solo_figuras:

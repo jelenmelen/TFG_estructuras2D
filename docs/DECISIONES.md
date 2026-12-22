@@ -1046,10 +1046,11 @@ formato, solo cambian las marcas enteras de algunos ejes («1» pasa a «1,0», 
 **g_r.csv** (resultados/validacion/) es del 30/11/2026, anterior a agrupar HEX-p40 con HEX-p60 (decisión 8). Al repetir g_r.py solo
 cambia la serie de esas 9 filas; los números y g_r.txt salen idénticos.
 
-## 13. Escalado fuerte de la CPU y energía de la GPU (20/12/2026)
+## 13. Escalado fuerte de la CPU y energía de la GPU (20/12/2026; energía de la CPU corregida el 22/12/2026)
 
-Origen: carta del cotutor del 20/12/2026 (revisión de la memoria, sección 3). Código: scripts/tiempos/comparar_hilos.py,
-scripts/tiempos/energia.py y slurm/gpu_energia.slurm. El código de cálculo no cambia.
+Origen: carta del cotutor del 20/12/2026 (revisión de la memoria, sección 3). La estimación de la energía de la CPU se corrigió
+con la carta del 21/12/2026 (revisión de la memoria v8). Código: scripts/tiempos/comparar_hilos.py, scripts/tiempos/energia.py
+y slurm/gpu_energia.slurm. El código de cálculo no cambia.
 
 **Escalado fuerte.** El bloque 2 entero con 1, 2, 4, 8 y 16 núcleos, con slurm/cpu_grandes.slurm sin cambios.
 - La carta propone unos pocos frames de un fichero. Se usa el bloque entero para aprovechar las medidas de 1 y 16 núcleos del
@@ -1067,13 +1068,38 @@ el fin de cada cálculo.
   obligaría a cambiar los scripts de cálculo. La tabla da también los segundos de cálculo y de lectura.
 
 **Energía de la CPU (estimación).** Los contadores del procesador (RAPL) solo los lee el administrador. Se estima con el TDP del
-Gold 6548Y+, 250 W por procesador de 32 núcleos, proporcional a los núcleos usados (7,8 W con 1 y 125 W con 16), por el tiempo
-de cálculo y lectura ya medido del bloque 2 y del conjunto original. Se presenta como estimación y cota superior, como pide la
-carta, y así queda escrito en la tabla y en la figura.
+Gold 6548Y+, 250 W por procesador de 32 núcleos, por el tiempo de cálculo y lectura ya medido del bloque 2 y del conjunto
+original. Se presenta como estimación, no como medida, y así queda escrito en la tabla y en la figura. La carta del 20/12/2026
+pedía presentarla como cota superior; la del 21/12/2026 acepta llamarla solo «estimación» (desde el 22/12/2026).
+- Método (desde el 22/12/2026): 250/32 W × núcleos ocupados de media × tiempo de cálculo y lectura. Los núcleos ocupados de
+  media son TotalCPU/Elapsed de sacct, del trabajo de Slurm que midió cada tiempo: cpu_tiempos para el conjunto original y
+  cpu_grandes para el bloque 2. Fichero: resultados/ladon/salidas/sacct_cpu_energia.txt; energia.py lo lee con `--sacct` y,
+  sin él, avisa y no da filas de la CPU.
+- Por qué: la carta del 21/12/2026 señala que la primera estimación, proporcional a los núcleos asignados (7,8 W con 1 y
+  125 W con 16), está inflada con 16 núcleos. Con este código solo trabajan unos pocos: solo las consultas a cKDTree van en
+  varios hilos (escalado fuerte, más arriba).
+- Núcleos ocupados de media (TotalCPU/Elapsed):
+
+| Trabajo | Conjunto | Asignados | Elapsed  | TotalCPU  | Ocupados |
+| ------- | -------- | --------- | -------- | --------- | -------- |
+| 109586  | Original | 1         | 00:01:09 | 01:06.725 | 0,97     |
+| 109591  | Original | 16        | 00:01:12 | 01:25.809 | 1,19     |
+| 109590  | Bloque 2 | 1         | 00:59:33 | 59:07.430 | 0,99     |
+| 109595  | Bloque 2 | 16        | 00:53:17 | 02:23:26  | 2,69     |
+
+  Los trabajos del bloque 2 con 2, 4 y 8 núcleos (109820 a 109822) ocupan 1,15, 1,40 y 1,84 de media. Están en el fichero, pero
+  la tabla de energía solo tiene 1 y 16 núcleos.
+- Potencia estimada: 7,8 W (bloque 2) y 7,6 W (original) con 1 núcleo; con 16, 21,0 W y 9,3 W, en lugar de 125 W.
+- El fichero resultados/ladon/tiempos/energia/energia.txt (y su .csv y su .png) es el ANTIGUO, calculado en Ladón el
+  20/12/2026 con los núcleos asignados (método inflado). No se sobrescribe: en el portátil no se escribe en resultados/ladon/.
+  Las tablas y la figura nuevas están en resultados/figuras_ladon/tiempos/energia/.
 
 **Limitaciones:**
-- Con 1 núcleo, que la estimación de la CPU sea una cota superior es discutible: un núcleo solo, con turbo, y la parte común del
-  procesador (caché L3 y controladores de memoria) pueden gastar más que 1/32 del TDP. No está medido.
+- Con 1 núcleo, la estimación de la CPU puede quedarse corta: un núcleo solo, con turbo, y la parte común del procesador
+  (caché L3 y controladores de memoria) pueden gastar más que 1/32 del TDP. No está medido.
+- Los núcleos ocupados son la media de todo el trabajo de Slurm (arranque, lectura, cálculo, escritura y, en cpu_tiempos, la
+  comprobación de la matriz), y se aplican al tiempo de cálculo y lectura. TotalCPU cuenta el tiempo de usuario y de sistema
+  de los procesos del trabajo, no la espera.
 - nvidia-smi mide solo la tarjeta: no cuenta la CPU que la acompaña. El TDP tampoco cuenta la memoria RAM.
 - Las bases no son idénticas: la ventana de la GPU incluye el arranque del proceso y la de la CPU no, porque no está medido. Pesa
   más en el conjunto original, con unos 5 s de cálculo por lanzamiento, y perjudica a la GPU.
@@ -1081,7 +1107,8 @@ carta, y así queda escrito en la tabla y en la figura.
   salen suavizadas.
 - Con el límite de 16 CPU no se reserva el nodo entero: otros trabajos pueden meter ruido en los tiempos.
 
-**Resultados** (resultados/tiempos/grandes/bloque2_grande/hilos/comparar_hilos.txt y resultados/tiempos/energia/energia.txt):
+**Resultados** (resultados/tiempos/grandes/bloque2_grande/hilos/comparar_hilos.txt; la energía, en
+resultados/figuras_ladon/tiempos/energia/energia.txt, con el método del 22/12/2026):
 
 Escalado fuerte, bloque 2 en ladon28, mediana por frame del total (sin la lectura):
 
@@ -1100,20 +1127,22 @@ Escalado fuerte, bloque 2 en ladon28, mediana por frame del total (sin la lectur
 
 Energía. La medida válida es la del trabajo 109861 (20/12/2026, ladon27). Potencia de la GPU en reposo: 8,0 W.
 
-| Conjunto | Configuración  | Origen     | J/configuración | Configuraciones/kWh |
-| -------- | -------------- | ---------- | --------------- | ------------------- |
-| Bloque 2 | CPU 1 núcleo   | estimación | 120,66          | 29 836              |
-| Bloque 2 | CPU 16 núcleos | estimación | 1726,76         | 2 085               |
-| Bloque 2 | GPU float64    | medida     | 40,685          | 88 485              |
-| Bloque 2 | GPU float32    | medida     | 19,156          | 187 933             |
-| Original | CPU 1 núcleo   | estimación | 0,441           | 8 160 590           |
-| Original | CPU 16 núcleos | estimación | 7,348           | 489 912             |
-| Original | GPU float64    | medida     | 0,372           | 9 686 462           |
-| Original | GPU float32    | medida     | 0,292           | 12 346 361          |
+| Conjunto | Configuración  | Origen     | Núcleos ocupados | J/configuración | Configuraciones/kWh |
+| -------- | -------------- | ---------- | ---------------- | --------------- | ------------------- |
+| Bloque 2 | CPU 1 núcleo   | estimación | 0,99             | 119,79          | 30 052              |
+| Bloque 2 | CPU 16 núcleos | estimación | 2,69             | 290,52          | 12 392              |
+| Bloque 2 | GPU float64    | medida     | -                | 40,685          | 88 485              |
+| Bloque 2 | GPU float32    | medida     | -                | 19,156          | 187 933             |
+| Original | CPU 1 núcleo   | estimación | 0,97             | 0,427           | 8 438 826           |
+| Original | CPU 16 núcleos | estimación | 1,19             | 0,547           | 6 577 145           |
+| Original | GPU float64    | medida     | -                | 0,372           | 9 686 462           |
+| Original | GPU float32    | medida     | -                | 0,292           | 12 346 361          |
 
 - Energía total por configuración; por encima del reposo, la GPU da 38,529 y 18,175 J en el bloque 2 y 0,323 y 0,247 J en el
-  original (float64 y float32).
+  original (float64 y float32). Las cifras de la GPU no cambian.
+- Con el método antiguo (núcleos asignados) la CPU daba 120,66 y 1726,76 J en el bloque 2 y 0,441 y 7,348 J en el original (1 y
+  16 núcleos). Con 16 núcleos la estimación baja unas 6 veces en el bloque 2 y unas 13 en el original; con 1 núcleo apenas cambia.
 - En el bloque 2 la GPU gasta menos por configuración que la estimación de la CPU con 1 núcleo: unas 3 veces menos en float64 y
-  unas 6 en float32. Con 16 núcleos la CPU gasta unas 14 veces más que con 1 para ir 1,12 veces más rápido.
-- En el conjunto original las cifras de la GPU y de la CPU con 1 núcleo son del mismo orden (0,37 y 0,29 J frente a 0,44 J), con
-  el arranque del proceso incluido solo en la GPU y la reserva de la cota superior con 1 núcleo.
+  unas 6 en float32. Con 16 núcleos la CPU gasta unas 2,4 veces más que con 1 para ir 1,12 veces más rápido (antes, unas 14).
+- En el conjunto original las cifras de la GPU y de la CPU son del mismo orden (0,37 y 0,29 J frente a 0,43 J con 1 núcleo y
+  0,55 J con 16), con el arranque del proceso incluido solo en la GPU y la reserva sobre la estimación con 1 núcleo (limitaciones).

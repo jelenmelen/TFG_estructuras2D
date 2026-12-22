@@ -59,6 +59,16 @@ def _medidas(carpeta):
     return energia
 
 
+def _sacct(ruta, filas):
+    """Fichero de sacct con la cabecera de sacct_cpu_energia.txt. filas: (JobName, Elapsed, TotalCPU, AllocCPUS)"""
+    lineas = ["JobID JobName Elapsed TotalCPU AllocCPUS NodeList"]
+    for i in range(len(filas)):
+        nombre, elapsed, total_cpu, asignados = filas[i]
+        lineas.append(f"{100 + i} {nombre} {elapsed} {total_cpu} {asignados} nodo1")
+    ruta.write_text("\n".join(lineas) + "\n", encoding="utf-8")
+    return ruta
+
+
 # ---------------------------------------------------------------------------------------
 #   INTEGRAL POR TRAPECIOS
 # ---------------------------------------------------------------------------------------
@@ -103,6 +113,59 @@ def test_por_configuracion_y_potencia_de_la_cpu():
     assert en.potencia_cpu(16) == pytest.approx(125)
 
 
+@pytest.mark.parametrize("texto, segundos", [
+    ("01:06.725", 66.725),          # TotalCPU de menos de una hora: MM:SS.mmm
+    ("59:07.430", 3547.43),
+    ("02:23:26", 8606),             # TotalCPU de más de una hora y Elapsed: HH:MM:SS
+    ("00:53:17", 3197),
+    ("1-02:00:00", 93600),
+])
+def test_segundos_sacct(texto, segundos):
+    assert en.segundos_sacct(texto) == pytest.approx(segundos)
+
+
+@pytest.mark.parametrize("texto", ["66.7", "1:2:3:4", "aa:10", "01:75", "", "Unknown"])
+def test_segundos_sacct_no_validos(texto):
+    with pytest.raises(ValueError):
+        en.segundos_sacct(texto)
+
+
+def test_leer_sacct(tmp_path):
+    # 16 asignados con 02:23:26 de CPU en 00:53:17: 8606/3197 núcleos ocupados
+    ruta = _sacct(tmp_path / "sacct.txt", [("cpu_grandes", "00:53:17", "02:23:26", 16),
+                                           ("cpu_tiempos", "00:01:09", "01:06.725", 1)])
+    ocupados = en.leer_sacct(ruta)
+    assert ocupados[("cpu_grandes", 16)] == pytest.approx(8606 / 3197)
+    assert ocupados[("cpu_tiempos", 1)] == pytest.approx(66.725 / 69)
+
+
+def test_leer_sacct_trabajo_repetido(tmp_path):
+    ruta = _sacct(tmp_path / "sacct.txt", [("cpu_grandes", "00:10:00", "00:20:00", 16),
+                                           ("cpu_grandes", "00:11:00", "00:21:00", 16)])
+    with pytest.raises(ValueError, match="dos trabajos"):
+        en.leer_sacct(ruta)
+
+
+def test_estimacion_de_la_cpu_a_mano(tmp_path):
+    # 16 asignados, 2 ocupados de media (00:20:00 de CPU en 00:10:00) y 90 + 10 s: 250/32 × 2 × 100 = 1562,5 J
+    _matriz(tmp_path / "cpu_hilos_16", "matriz_{}", 5, 90.0, 10.0)
+    ruta = _sacct(tmp_path / "sacct.txt", [("cpu_tiempos", "00:10:00", "00:20:00", 16)])
+    filas = en.filas_cpu(tmp_path, en.leer_sacct(ruta))
+    assert len(filas) == 1
+    assert filas[0]["nucleos_asignados"] == 16
+    assert filas[0]["nucleos_ocupados"] == pytest.approx(2)
+    assert filas[0]["potencia_media_w"] == pytest.approx(15.625)
+    assert filas[0]["energia_j"] == pytest.approx(1562.5)
+    assert filas[0]["j_por_configuracion"] == pytest.approx(312.5)
+
+
+def test_sin_el_trabajo_en_el_sacct_se_avisa(tmp_path, capsys):
+    _matriz(tmp_path / "cpu_hilos_16", "matriz_{}", 5, 90.0, 10.0)
+    ruta = _sacct(tmp_path / "sacct.txt", [("cpu_tiempos", "00:10:00", "00:20:00", 1)])
+    assert en.filas_cpu(tmp_path, en.leer_sacct(ruta)) == []
+    assert "no está el trabajo cpu_tiempos con 16" in capsys.readouterr().out
+
+
 def test_una_linea_mala_en_medio_es_un_error(tmp_path):
     ruta = tmp_path / "p.csv"
     ruta.write_text(f"{_hora(T0)}, [N/A]\n{_hora(T0 + 1)}, 50.0\n", encoding="utf-8")
@@ -115,10 +178,12 @@ def test_una_linea_mala_en_medio_es_un_error(tmp_path):
 # ---------------------------------------------------------------------------------------
 def test_script_completo(tmp_path):
     energia = _medidas(tmp_path)
+    # 1 núcleo asignado y 0,5 ocupados de media
+    sacct = _sacct(tmp_path / "sacct.txt", [("cpu_tiempos", "00:02:00", "01:00.000", 1)])
     resultado = subprocess.run([sys.executable, str(RUTA_SCRIPT), "--carpeta", str(energia), "--tiempos",
-                                str(tmp_path)], capture_output=True, text=True)
+                                str(tmp_path), "--sacct", str(sacct)], capture_output=True, text=True)
     assert resultado.returncode == 0, resultado.stderr
-    assert "ESTIMACIÓN y cota superior" in (energia / "energia.txt").read_text(encoding="utf-8")
+    assert "ESTIMACIÓN, no una medida" in (energia / "energia.txt").read_text(encoding="utf-8")
     assert "Aviso: no existe" in resultado.stdout       # faltan los demás tiempos de CPU
     with open(energia / "energia.csv", newline="", encoding="utf-8") as f:
         cpu, gpu = list(csv.DictReader(f))
@@ -134,10 +199,25 @@ def test_script_completo(tmp_path):
     assert float(gpu["energia_sobre_reposo_j"]) == pytest.approx(2000)
     assert float(gpu["j_por_configuracion"]) == pytest.approx(300)
     assert float(gpu["configuraciones_por_kwh"]) == pytest.approx(12000)
-    # CPU: 1 núcleo durante 90 s de cálculo y 10 de lectura
+    assert gpu["nucleos_ocupados"] == ""
+    # CPU: 0,5 núcleos ocupados durante 90 s de cálculo y 10 de lectura
     assert "estimación" in cpu["origen"]
-    assert float(cpu["energia_j"]) == pytest.approx(781.25)
+    assert cpu["nucleos_asignados"] == "1"
+    assert float(cpu["nucleos_ocupados"]) == pytest.approx(0.5)
+    assert float(cpu["energia_j"]) == pytest.approx(390.625)
     assert cpu["energia_sobre_reposo_j"] == ""
+
+
+def test_sin_sacct_no_hay_filas_de_la_cpu(tmp_path):
+    energia = _medidas(tmp_path)
+    resultado = subprocess.run([sys.executable, str(RUTA_SCRIPT), "--carpeta", str(energia), "--tiempos",
+                                str(tmp_path)], capture_output=True, text=True)
+    assert resultado.returncode == 0, resultado.stderr
+    assert "sin el fichero de sacct" in resultado.stdout
+    with open(energia / "energia.csv", newline="", encoding="utf-8") as f:
+        filas = list(csv.DictReader(f))
+    assert len(filas) == 1
+    assert filas[0]["origen"] == "medida"
 
 
 def test_solo_figuras(tmp_path):
